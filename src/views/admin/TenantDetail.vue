@@ -693,7 +693,7 @@ onBeforeUnmount(() => {
         <TabPanel value="schedules">
           <Message severity="info" :closable="false" class="mb-5"><strong>ขั้นที่ 2–4: เลือกรายงานใน LINE รอบนี้ → เลือกผู้รับ → ตั้งวันเวลา → ตรวจสอบและเปิดใช้งาน</strong><div class="mt-1">การเลือกรายงานในตารางส่งไม่เพิ่มสิทธิ์ ผู้รับทุกคนต้องมีสิทธิ์เปิดดูรายงานนั้นจากแท็บ “ผู้รับและสิทธิ์” ก่อน</div></Message>
           <Toolbar class="mb-5 border-0 p-0">
-            <template #start><p class="m-0 text-muted-color">หนึ่ง LINE Card รองรับสูงสุด 10 รายงาน รายงานละ 2 ตัวเลขสำคัญ</p></template>
+            <template #start><p class="m-0 text-muted-color">เลือกชุดรายงานและจัดลำดับที่จะแสดงใน LINE Card ได้ในหน้าตั้งตาราง</p></template>
             <template #end><Button label="เพิ่มตารางส่งรายงาน" icon="pi pi-calendar-plus" @click="openSchedule()" /></template>
           </Toolbar>
           <Message v-if="scheduleTable.error.value" severity="error" :closable="false" class="mb-4">โหลดข้อมูลใหม่ไม่สำเร็จ ข้อมูลเดิมยังแสดงอยู่ · {{ scheduleTable.error.value }}</Message>
