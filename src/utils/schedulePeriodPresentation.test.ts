@@ -1,34 +1,31 @@
 import { describe, expect, it } from 'vitest';
-import { schedulePeriodExample, schedulePeriodGroupDetail, schedulePeriodOptions } from './schedulePeriodPresentation';
+import { schedulePeriodExamples, schedulePeriodGroupDetail, schedulePeriodOptions } from './schedulePeriodPresentation';
 
 describe('schedule period presentation', () => {
-  it('uses labels that describe dates relative to each delivery', () => {
-    expect(schedulePeriodOptions.map((option) => option.label)).toEqual([
-      'ข้อมูลของวันก่อนวันที่ส่ง',
-      'ตั้งแต่ 00:00 ถึงเวลาส่ง',
-      'ตั้งแต่วันที่ 1 ของเดือนถึงเวลาส่ง',
-      'ข้อมูลล่าสุด ณ เวลาส่ง'
+  const beforeSaturdaySend = new Date('2026-11-27T18:00:00Z');
+
+  it('shows every period option and the actual next configured send rather than the first weekday in the list', () => {
+    const preview = schedulePeriodExamples('02:15', [1, 6], '02:00', beforeSaturdaySend);
+    expect(schedulePeriodOptions.map((option) => option.value)).toEqual([
+      'YESTERDAY', 'TODAY_TO_NOW', 'MONTH_TO_DATE', 'AS_OF_RUN', 'BUSINESS_DAY'
     ]);
+    expect(preview?.send).toContain('28 พ.ย. 2569 02:15');
+    expect(preview?.options.YESTERDAY).toContain('27 พ.ย. 2569');
+    expect(preview?.options.TODAY_TO_NOW).toContain('28 พ.ย. 2569');
+    expect(preview?.options.MONTH_TO_DATE).toContain('1 พ.ย. 2569');
+    expect(preview?.options.AS_OF_RUN).toContain('28 พ.ย. 2569');
+    expect(preview?.options.BUSINESS_DAY).toBe('27 พ.ย. 2569 02:00 ถึงก่อน 28 พ.ย. 2569 02:00 น.');
   });
 
-  it('explains the previous-day option with the configured weekday and time', () => {
-    expect(schedulePeriodExample('YESTERDAY', '08:00', [2])).toBe(
-      'ตัวอย่าง: ส่งวันอังคาร เวลา 08:00 น. ระบบจะใช้ข้อมูลของวันจันทร์'
-    );
+  it('selects the closed window before the same-day cutoff and handles month boundaries', () => {
+    const preview = schedulePeriodExamples('01:30', [2], '02:00', new Date('2026-11-30T10:00:00Z'));
+    expect(preview?.options.BUSINESS_DAY).toBe('29 พ.ย. 2569 02:00 ถึงก่อน 30 พ.ย. 2569 02:00 น.');
+    expect(preview?.options.MONTH_TO_DATE).toContain('1 ธ.ค. 2569');
+    expect(schedulePeriodExamples('26:00', [1], '02:00', beforeSaturdaySend)).toBeUndefined();
   });
 
-  it('explains same-day and month-to-date options without referring to setup day', () => {
-    expect(schedulePeriodExample('TODAY_TO_NOW', '09:00', [1])).toBe(
-      'ตัวอย่าง: ส่งวันจันทร์ เวลา 09:00 น. ระบบจะใช้ข้อมูลวันจันทร์ ตั้งแต่ 00:00–09:00 น.'
-    );
-    expect(schedulePeriodExample('MONTH_TO_DATE', '09:00', [1])).toBe(
-      'ตัวอย่าง: ส่งวันจันทร์ เวลา 09:00 น. ระบบจะใช้ข้อมูลตั้งแต่วันที่ 1 ของเดือนจนถึงเวลา 09:00 น. ของวันจันทร์'
-    );
-  });
-
-  it('keeps current-only reports honest regardless of the selected period', () => {
-    expect(schedulePeriodGroupDetail('CURRENT_ONLY', 'YESTERDAY', '08:00')).toBe(
-      'ใช้ข้อมูลล่าสุด ณ 08:00 น. และไม่รองรับข้อมูลย้อนหลัง'
-    );
+  it('keeps snapshot reports distinct from the business day', () => {
+    expect(schedulePeriodGroupDetail('AS_OF_DATE', 'BUSINESS_DAY', '02:15')).toContain('ณ วันที่ส่ง');
+    expect(schedulePeriodGroupDetail('CURRENT_ONLY', 'BUSINESS_DAY', '02:15')).toContain('ไม่รองรับข้อมูลย้อนหลัง');
   });
 });

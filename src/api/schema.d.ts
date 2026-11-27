@@ -1509,7 +1509,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        PeriodPreset: "YESTERDAY" | "TODAY_TO_NOW" | "MONTH_TO_DATE" | "AS_OF_RUN";
+        PeriodPreset: "YESTERDAY" | "TODAY_TO_NOW" | "MONTH_TO_DATE" | "AS_OF_RUN" | "BUSINESS_DAY";
         /** @enum {string} */
         ScheduleStatus: "DRAFT" | "ACTIVE" | "PAUSED" | "EXPIRED" | "ARCHIVED";
         ScheduleInput: {
@@ -1519,6 +1519,8 @@ export interface components {
             /** @enum {string} */
             timezone: "Asia/Bangkok";
             periodPreset: components["schemas"]["PeriodPreset"];
+            /** @description Thai local cutoff required for the business day preset. */
+            businessDayCutoff?: string;
             reportKeys: components["schemas"]["ReportKey"][];
             recipientIds: string[];
         };
@@ -1529,6 +1531,8 @@ export interface components {
             /** @enum {string} */
             timezone: "Asia/Bangkok";
             periodPreset: components["schemas"]["PeriodPreset"];
+            /** @description Thai local cutoff required for the business day preset. */
+            businessDayCutoff?: string;
             reportKeys: components["schemas"]["ReportKey"][];
             recipientIds: string[];
             version: number;
@@ -1555,6 +1559,8 @@ export interface components {
         };
         FlexPreviewInput: {
             periodPreset: components["schemas"]["PeriodPreset"];
+            /** @description Thai local cutoff required for the business day preset. */
+            businessDayCutoff?: string;
             reportKeys: components["schemas"]["ReportKey"][];
             daysOfWeek?: number[];
             localTime?: string;
@@ -1783,6 +1789,10 @@ export interface components {
             dateFrom?: string | null;
             /** Format: date */
             dateTo?: string | null;
+            /** Format: date-time */
+            windowStart?: string;
+            /** Format: date-time */
+            windowEnd?: string;
             rowCount: number;
             isTruncated: boolean;
             summary?: {
@@ -1874,11 +1884,21 @@ export interface components {
         };
         ReportPeriod: {
             /** @enum {string} */
-            preset: "YESTERDAY" | "TODAY_TO_NOW" | "MONTH_TO_DATE" | "AS_OF_RUN" | "CUSTOM";
+            preset: "YESTERDAY" | "TODAY_TO_NOW" | "MONTH_TO_DATE" | "AS_OF_RUN" | "CUSTOM" | "BUSINESS_DAY";
             /** Format: date */
             dateFrom: string;
             /** Format: date */
             dateTo: string;
+            /**
+             * Format: date-time
+             * @description Inclusive start of the business day in Thai local time.
+             */
+            windowStart?: string;
+            /**
+             * Format: date-time
+             * @description Exclusive cutoff of the business day in Thai local time.
+             */
+            windowEnd?: string;
         };
         /** @enum {string} */
         MetricUnit: "THB" | "COUNT" | "PERCENT" | "QUANTITY" | "RATIO";

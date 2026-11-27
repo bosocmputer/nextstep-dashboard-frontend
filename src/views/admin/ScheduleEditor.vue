@@ -12,7 +12,7 @@ import { useSakaiFilterMenu } from '@/composables/useSakaiFilterMenu';
 import { beginAdminTenantContext, setAdminTenantContext } from '@/stores/adminTenantContext';
 import { loadAdminReportCatalog, reportDefinitionsForTenant } from '@/stores/reportCatalog';
 import { errorMessage, formatDateTime } from '@/utils/format';
-import { schedulePeriodExample, schedulePeriodGroupDetail, schedulePeriodOptions, type SchedulePeriodMode } from '@/utils/schedulePeriodPresentation';
+import { isScheduleTime, schedulePeriodExamples, schedulePeriodGroupDetail, schedulePeriodOptions, type SchedulePeriodMode } from '@/utils/schedulePeriodPresentation';
 
 const route = useRoute();
 const router = useRouter();
@@ -57,7 +57,12 @@ const conflictAcknowledged = ref(false);
 const form = reactive<ScheduleInput>({ name: '', daysOfWeek: [1, 2, 3, 4, 5], localTime: '09:00', timezone: 'Asia/Bangkok', periodPreset: 'YESTERDAY', reportKeys: [], recipientIds: [] });
 const days = [{ label: 'อาทิตย์', value: 0 }, { label: 'จันทร์', value: 1 }, { label: 'อังคาร', value: 2 }, { label: 'พุธ', value: 3 }, { label: 'พฤหัสบดี', value: 4 }, { label: 'ศุกร์', value: 5 }, { label: 'เสาร์', value: 6 }];
 const presets = schedulePeriodOptions;
-const fingerprint = computed(() => JSON.stringify({ ...form, daysOfWeek: [...form.daysOfWeek].sort(), reportKeys: [...form.reportKeys], recipientIds: [...form.recipientIds].sort() }));
+const businessDayCutoff = ref('02:00');
+const previewNow = ref(new Date());
+let previewClock: number | undefined;
+const isBusinessDay = computed(() => form.periodPreset === 'BUSINESS_DAY');
+const effectiveCutoff = computed(() => isBusinessDay.value ? businessDayCutoff.value : undefined);
+const fingerprint = computed(() => JSON.stringify({ ...form, businessDayCutoff: effectiveCutoff.value, daysOfWeek: [...form.daysOfWeek].sort(), reportKeys: [...form.reportKeys], recipientIds: [...form.recipientIds].sort() }));
 const dirty = computed(() => !!baseline.value && fingerprint.value !== baseline.value);
 const selectedRecipientSet = computed(() => new Set(form.recipientIds));
 const recipientOptionsById = computed(() => new Map([...selectedRecipientOptions.value, ...recipients.value].map((item) => [item.id, item])));
@@ -65,20 +70,21 @@ const maxReports = computed(() => catalog.value?.limits.maxScheduleReports ?? 10
 const invalidSelectedRecipients = computed(() => form.recipientIds.filter((id) => recipientOptionsById.value.get(id)?.eligible !== true));
 const invalidSelectedOptions = computed(() => invalidSelectedRecipients.value.map((id) => recipientOptionsById.value.get(id)).filter((item): item is ScheduleRecipientOption => Boolean(item)));
 const recipientHasFilters = computed(() => Boolean(recipientSearch.value.trim() || appliedRecipientFilters.value.statuses.length || appliedRecipientFilters.value.eligibilityStates.length));
-const scheduleTimingValid = computed(() => form.daysOfWeek.length > 0 && /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(form.localTime));
+const scheduleTimingValid = computed(() => form.daysOfWeek.length > 0 && isScheduleTime(form.localTime) && (!isBusinessDay.value || isScheduleTime(effectiveCutoff.value)));
 const definitionsByKey = computed(() => new Map(catalog.value?.data.map((item) => [item.reportKey, item]) ?? []));
 const periodModesReady = computed(() => form.reportKeys.every((key) => ['DATE_RANGE', 'AS_OF_DATE', 'CURRENT_ONLY'].includes(definitionsByKey.value.get(key)?.periodMode ?? '')));
 const previewReady = computed(() => scheduleTimingValid.value && form.reportKeys.length > 0 && form.reportKeys.length <= maxReports.value && periodModesReady.value);
 const previewDisabledReason = computed(() => {
   if (!form.daysOfWeek.length) return 'เลือกวันส่งอย่างน้อย 1 วัน';
-  if (!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(form.localTime)) return 'กรอกเวลาส่งให้ถูกต้อง เช่น 08:00';
+  if (!isScheduleTime(form.localTime)) return 'กรอกเวลาส่งให้ถูกต้อง เช่น 08:00';
+  if (isBusinessDay.value && !isScheduleTime(effectiveCutoff.value)) return 'กรอกเวลาตัดยอดให้ถูกต้อง เช่น 02:00';
   if (!form.reportKeys.length) return 'เลือกรายงานอย่างน้อย 1 รายงาน';
   if (!periodModesReady.value) return 'ข้อมูลความสามารถของรายงานไม่ครบ กรุณาโหลดหน้าใหม่ก่อน Preview หรือบันทึก';
   return '';
 });
 const valid = computed(() => form.name.trim().length > 0 && previewReady.value && form.recipientIds.length > 0 && invalidSelectedRecipients.value.length === 0 && (!serverConflict.value || conflictAcknowledged.value));
 const readOnly = computed(() => schedule.value?.status === 'ACTIVE');
-const periodExample = computed(() => schedulePeriodExample(form.periodPreset, form.localTime, form.daysOfWeek));
+const periodExamples = computed(() => schedulePeriodExamples(form.localTime, form.daysOfWeek, businessDayCutoff.value, previewNow.value));
 const periodGroupCopy = computed(() => {
   const groups: { mode: SchedulePeriodMode; title: string }[] = [
     { mode: 'DATE_RANGE', title: 'รายงานที่สรุปเป็นช่วงเวลา' },
@@ -104,7 +110,7 @@ const conflictDiff = computed(() => {
   if (JSON.stringify(latest.reportKeys) !== JSON.stringify(form.reportKeys)) items.push(`รายงานบนระบบ: ${latest.reportKeys.length} รายงาน`);
   if (JSON.stringify([...latest.recipientIds].sort()) !== JSON.stringify([...form.recipientIds].sort())) items.push(`ผู้รับบนระบบ: ${latest.recipientIds.length} คน`);
   if (JSON.stringify(latest.daysOfWeek) !== JSON.stringify([...form.daysOfWeek].sort()) || latest.localTime !== form.localTime) items.push(`รอบส่งบนระบบ: ${latest.localTime} น.`);
-  if (latest.periodPreset !== form.periodPreset) items.push('วันที่ของข้อมูลบนระบบถูกเปลี่ยน');
+  if (latest.periodPreset !== form.periodPreset || latest.businessDayCutoff !== effectiveCutoff.value) items.push('วันที่ของข้อมูลบนระบบถูกเปลี่ยน');
   return items;
 });
 
@@ -117,6 +123,7 @@ async function load() {
     ]);
     tenant.value = tenantResult; catalog.value = catalogResult; schedule.value = scheduleResult;
     setAdminTenantContext(tenantId, tenantResult.name);
+    if (scheduleResult?.businessDayCutoff) businessDayCutoff.value = scheduleResult.businessDayCutoff;
     if (scheduleResult) Object.assign(form, { name: scheduleResult.name, daysOfWeek: [...scheduleResult.daysOfWeek], localTime: scheduleResult.localTime, timezone: scheduleResult.timezone, periodPreset: scheduleResult.periodPreset, reportKeys: [...scheduleResult.reportKeys], recipientIds: [...scheduleResult.recipientIds] });
     baseline.value = fingerprint.value;
   } catch (cause) { error.value = errorMessage(cause); }
@@ -187,7 +194,7 @@ async function createPreview() {
 	previewController = requestController;
   previewing.value = true;
   try {
-    const result = await adminApi.previewSchedule(tenantId, { periodPreset: form.periodPreset, reportKeys: [...form.reportKeys], daysOfWeek: [...form.daysOfWeek], localTime: form.localTime, timezone: form.timezone }, requestController.signal);
+    const result = await adminApi.previewSchedule(tenantId, { periodPreset: form.periodPreset, businessDayCutoff: effectiveCutoff.value, reportKeys: [...form.reportKeys], daysOfWeek: [...form.daysOfWeek], localTime: form.localTime, timezone: form.timezone }, requestController.signal);
     if (previewController === requestController) preview.value = result;
   }
   catch (cause) { if (!(cause instanceof ApiError && cause.code === 'CANCELLED')) toast.add({ severity: 'error', summary: 'สร้างตัวอย่างไม่สำเร็จ', detail: errorMessage(cause), life: 5000 }); }
@@ -199,10 +206,10 @@ async function save() {
   saving.value = true;
   try {
     let updated: Schedule;
-    if (schedule.value) updated = await adminApi.updateSchedule(tenantId, schedule.value.id, { ...form, version: schedule.value.version });
+    if (schedule.value) updated = await adminApi.updateSchedule(tenantId, schedule.value.id, { ...form, businessDayCutoff: effectiveCutoff.value, version: schedule.value.version });
     else {
       actionKey ||= newIdempotencyKey('schedule');
-      updated = await adminApi.createSchedule(tenantId, { ...form }, actionKey);
+      updated = await adminApi.createSchedule(tenantId, { ...form, businessDayCutoff: effectiveCutoff.value }, actionKey);
       actionKey = '';
     }
     schedule.value = updated; baseline.value = fingerprint.value;
@@ -223,17 +230,17 @@ async function save() {
 function back() { void router.push({ name: 'admin-tenant-detail', params: { tenantId }, query: { tab: 'schedules' } }); }
 function beforeUnload(event: BeforeUnloadEvent) { if (dirty.value) { event.preventDefault(); event.returnValue = ''; } }
 function onVisibilityChange() { if (!document.hidden && form.reportKeys.length) void loadRecipientOptions(); }
-watch(() => [form.periodPreset, form.localTime, ...form.daysOfWeek, ...form.reportKeys], () => { previewController?.abort('preview-input-changed'); preview.value = undefined; });
+watch(() => [form.periodPreset, form.localTime, effectiveCutoff.value, ...form.daysOfWeek, ...form.reportKeys], () => { previewController?.abort('preview-input-changed'); preview.value = undefined; });
 watch(() => [...form.reportKeys], () => { serverConflict.value = undefined; conflictAcknowledged.value = false; void loadRecipientOptions(true); });
 watch(recipientSearch, (value) => {
   clearTimeout(recipientSearchTimer);
   if (value.trim().length === 1) return;
   recipientSearchTimer = setTimeout(() => { void loadRecipientOptions(true); }, 400);
 });
-watch(form, () => { if (!saving.value) actionKey = ''; }, { deep: true });
+watch([form, effectiveCutoff], () => { if (!saving.value) actionKey = ''; }, { deep: true });
 onBeforeRouteLeave(() => !dirty.value || window.confirm('มีตารางส่งรายงานที่ยังไม่ได้บันทึก ต้องการออกจากหน้านี้หรือไม่'));
-onMounted(() => { window.addEventListener('beforeunload', beforeUnload); window.addEventListener('focus', onVisibilityChange); document.addEventListener('visibilitychange', onVisibilityChange); void load(); });
-onBeforeUnmount(() => { controller.abort('unmount'); previewController?.abort('unmount'); recipientController?.abort('unmount'); clearTimeout(recipientSearchTimer); window.removeEventListener('beforeunload', beforeUnload); window.removeEventListener('focus', onVisibilityChange); document.removeEventListener('visibilitychange', onVisibilityChange); });
+onMounted(() => { previewClock = window.setInterval(() => { previewNow.value = new Date(); }, 30_000); window.addEventListener('beforeunload', beforeUnload); window.addEventListener('focus', onVisibilityChange); document.addEventListener('visibilitychange', onVisibilityChange); void load(); });
+onBeforeUnmount(() => { window.clearInterval(previewClock); controller.abort('unmount'); previewController?.abort('unmount'); recipientController?.abort('unmount'); clearTimeout(recipientSearchTimer); window.removeEventListener('beforeunload', beforeUnload); window.removeEventListener('focus', onVisibilityChange); document.removeEventListener('visibilitychange', onVisibilityChange); });
 </script>
 
 <template>
@@ -259,8 +266,22 @@ onBeforeUnmount(() => { controller.abort('unmount'); previewController?.abort('u
 
       <div class="card">
         <h2 class="text-lg font-semibold mt-0 mb-5">3. ตั้งวันส่งและวันที่ของข้อมูล</h2>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-5xl"><div class="grid gap-2"><label for="schedule-days">วันส่ง</label><MultiSelect input-id="schedule-days" v-model="form.daysOfWeek" :options="days" option-label="label" option-value="value" display="chip" :disabled="readOnly" fluid /></div><div class="grid gap-2"><label for="schedule-time">เวลาส่ง (เวลาไทย)</label><InputMask id="schedule-time" v-model="form.localTime" mask="99:99" placeholder="09:00" :disabled="readOnly" fluid /></div><div class="grid gap-2"><label for="schedule-period">ต้องการให้ LINE สรุปข้อมูลช่วงไหน?</label><Select input-id="schedule-period" v-model="form.periodPreset" :options="presets" option-label="label" option-value="value" :disabled="readOnly" aria-describedby="schedule-period-help schedule-period-example" fluid /><small id="schedule-period-help" class="text-muted-color">ระบบจะคำนวณวันที่ของข้อมูลใหม่ในแต่ละรอบส่ง</small></div><div class="grid gap-2"><label>เขตเวลา</label><div class="timezone-static"><i class="pi pi-clock" /> เวลาไทย</div></div></div>
-        <Message id="schedule-period-example" severity="info" :closable="false" class="mt-4"><strong>{{ periodExample }}</strong></Message>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-5xl"><div class="grid gap-2"><label for="schedule-days">วันส่ง</label><MultiSelect input-id="schedule-days" v-model="form.daysOfWeek" :options="days" option-label="label" option-value="value" display="chip" :disabled="readOnly" fluid /></div><div class="grid gap-2"><label for="schedule-time">เวลาส่ง (เวลาไทย)</label><InputMask id="schedule-time" v-model="form.localTime" mask="99:99" placeholder="09:00" :disabled="readOnly" fluid /></div><div class="grid gap-2"><label for="schedule-period">ต้องการให้ LINE สรุปข้อมูลช่วงไหน?</label><Select input-id="schedule-period" v-model="form.periodPreset" :options="presets" option-label="label" option-value="value" :disabled="readOnly" aria-describedby="schedule-period-help schedule-period-example" fluid>
+          <template #option="{ option }"><div class="schedule-period-option"><strong>{{ option.label }}</strong><small>{{ periodExamples?.options[option.value as ScheduleInput['periodPreset']] ?? 'เลือกวันและเวลาส่งเพื่อดูตัวอย่าง' }}</small></div></template>
+        </Select><small id="schedule-period-help" class="text-muted-color">ระบบจะคำนวณวันที่ของข้อมูลใหม่ในแต่ละรอบส่ง</small></div><div class="grid gap-2"><label>เขตเวลา</label><div class="timezone-static"><i class="pi pi-clock" /> เวลาไทย</div></div></div>
+        <div v-if="isBusinessDay" class="grid gap-2 mt-4 max-w-5xl">
+          <label for="business-day-cutoff">เวลาตัดยอดประจำวัน (เวลาไทย)</label>
+          <InputMask id="business-day-cutoff" v-model="businessDayCutoff" mask="99:99" placeholder="02:00" :disabled="readOnly" class="w-full md:w-48" aria-describedby="business-day-help" />
+          <small id="business-day-help" class="text-muted-color">ตั้งเวลาตัดยอดให้ตรงกับรอบขาย และตั้งเวลาส่งหลังตัดยอด เช่น ตัดยอด 02:00 น. ส่ง 02:15 น. LINE จะใช้วันธุรกิจล่าสุดที่ปิดยอดแล้ว หากส่งก่อนเวลาตัดยอด ระบบจะใช้รอบที่ปิดไปก่อนหน้า รายการที่เกิดตรงเวลาตัดยอดจะเข้ารอบถัดไป</small>
+        </div>
+        <Message id="schedule-period-example" severity="info" :closable="false" class="mt-4">
+          <div v-if="periodExamples" class="grid gap-1" aria-live="polite">
+            <div><strong>รอบส่งถัดไป</strong> {{ periodExamples.send }}</div>
+            <div><strong>ช่วงข้อมูลตัวอย่าง</strong> {{ periodExamples.options[form.periodPreset] }}</div>
+            <small v-if="!isBusinessDay">ตัวอย่างแสดงช่วงวันที่ตามตัวเลือกเดิม โดยอ่านข้อมูลขณะประมวลผลรอบส่ง</small>
+          </div>
+          <span v-else>เลือกวันและเวลาส่งเพื่อดูช่วงข้อมูลของรอบถัดไป</span>
+        </Message>
         <Message v-if="!periodModesReady && form.reportKeys.length" severity="error" :closable="false" class="mt-4">ข้อมูลความสามารถของรายงานไม่ครบ ระบบจึงไม่คาดเดาช่วงข้อมูล กรุณาโหลดหน้าใหม่ก่อน Preview หรือบันทึก</Message>
         <div v-if="form.reportKeys.length" class="period-explanation mt-5" aria-live="polite"><div class="font-semibold mb-3">รายงานที่เลือกจะใช้ข้อมูลดังนี้</div><div v-for="group in activePeriodGroups" :key="group.mode" class="period-explanation-row"><div><strong>{{ group.title }}</strong><div class="text-sm text-muted-color mt-1">{{ group.detail }}</div><div class="text-sm mt-1">{{ group.reportLabels }}</div></div><Tag :value="`${group.reports.length} รายงาน`" severity="secondary" /></div><Message v-if="activePeriodGroups.find((group) => group.mode === 'CURRENT_ONLY')" severity="warn" :closable="false" class="mt-3">“สินค้าถึงจุดสั่งซื้อ” แสดงสถานะปัจจุบัน ณ เวลาส่งเสมอ จึงไม่สามารถดูย้อนหลังตามช่วงที่เลือกได้</Message></div>
       </div>
@@ -272,6 +293,8 @@ onBeforeUnmount(() => { controller.abort('unmount'); previewController?.abort('u
 </template>
 
 <style scoped>
+.schedule-period-option { display: grid; gap: .2rem; white-space: normal; }
+.schedule-period-option small { color: var(--text-color-secondary); }
 .timezone-static { min-height: 2.85rem; display: flex; align-items: center; gap: .65rem; padding: 0 .85rem; border: 1px solid var(--surface-border); border-radius: var(--content-border-radius); background: var(--surface-50); color: var(--text-color-secondary); }
 :deep(.p-multiselect) { min-width: 0; max-width: 100%; }
 :deep(.p-multiselect-display-chip .p-multiselect-label) { flex-wrap: wrap; }

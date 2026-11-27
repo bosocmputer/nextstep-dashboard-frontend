@@ -1,3 +1,4 @@
+import { formatDateTime } from './format';
 import type { DashboardMetric, DashboardSnapshot, DashboardVisualization, ReportDashboard, ReportKey } from '@/api';
 
 type DashboardPeriod = ReportDashboard['period'];
@@ -85,7 +86,8 @@ export function periodLabel(preset: string): string {
     TODAY_TO_NOW: 'วันนี้ถึงปัจจุบัน',
     MONTH_TO_DATE: 'เดือนนี้ถึงปัจจุบัน',
     AS_OF_RUN: 'ณ เวลาที่อัปเดต',
-    CUSTOM: 'ช่วงวันที่ที่เลือก'
+    CUSTOM: 'ช่วงวันที่ที่เลือก',
+    BUSINESS_DAY: 'วันธุรกิจ'
   };
   return labels[preset] ?? preset;
 }
@@ -108,6 +110,9 @@ function formatIsoDateOnly(value: string): string {
 
 export function formatPeriodRange(period?: DashboardPeriod): string {
   if (!period) return 'ยังไม่ระบุช่วงข้อมูล';
+  if (period.preset === 'BUSINESS_DAY' && period.windowStart && period.windowEnd) {
+    return `${formatDateTime(period.windowStart)} ถึงก่อน ${formatDateTime(period.windowEnd)} (เวลาไทย)`;
+  }
   const from = formatIsoDateOnly(period.dateFrom);
   const to = formatIsoDateOnly(period.dateTo);
   return from === to ? from : `${from} – ${to}`;
