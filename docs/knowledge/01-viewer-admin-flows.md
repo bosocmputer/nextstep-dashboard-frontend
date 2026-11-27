@@ -106,7 +106,7 @@ Permission and schedule selection are different concepts:
 - Permission = reports a recipient may open in the tenant dashboard.
 - Schedule report set = reports included in one LINE occurrence.
 - Every selected recipient must have permission for every report selected by an active schedule.
-- The non-negative stock report starts disabled for every tenant. An Admin enables it on the tenant overview before selecting it for recipients or LINE schedules. Remove existing selections before turning it off.
+- The non-negative stock report appears in both Admin report pickers for every tenant. It starts unselected in existing recipient permissions and schedules unless explicitly configured. Grant access from the recipient permissions list before adding it to a LINE schedule for that recipient.
 - The schedule editor shows dates and times for the next Bangkok occurrence under every period option. The business-day option separates the daily cutoff from the send time. The preview shows the last closed interval, including the start and excluding the cutoff. Reports that use date or current snapshots keep their own time basis.
 
 ## Admin Table Navigation

@@ -5,7 +5,7 @@ import { useToast } from 'primevue/usetoast';
 import { adminApi, ApiError, type AdminReportCatalog, type PermissionDependencies, type Recipient, type ReportKey, type Tenant } from '@/api';
 import ReportPickerPanel from '@/components/admin/ReportPickerPanel.vue';
 import { beginAdminTenantContext, setAdminTenantContext } from '@/stores/adminTenantContext';
-import { loadAdminReportCatalog, reportDefinitionsForTenant } from '@/stores/reportCatalog';
+import { loadAdminReportCatalog } from '@/stores/reportCatalog';
 import { errorMessage } from '@/utils/format';
 
 const route = useRoute();
@@ -124,7 +124,7 @@ onBeforeUnmount(() => { controller.abort('unmount'); window.removeEventListener(
     <div class="card">
       <Toolbar class="mb-5 border-0 p-0"><template #start><div><h2 class="text-lg font-semibold m-0">สิทธิ์เปิดดู Dashboard: {{ selected.length.toLocaleString('th-TH') }} รายงาน</h2><p class="text-muted-color mt-1 mb-0">สิทธิ์เป็นเพดานการเข้าถึง ไม่ได้ทำให้ทุกรายงานถูกส่งอัตโนมัติ รายงานใน LINE เลือกแยกในตารางส่ง LINE</p></div></template><template #end><div class="flex flex-wrap items-center gap-3"><span v-if="dirty" class="text-orange-600 text-sm">เพิ่ม {{ added.length }} · นำออก {{ removed.length }}</span><Button label="บันทึกสิทธิ์" icon="pi pi-save" class="touch-action" :loading="saving" :disabled="saving || !dirty || unsafeRemoval || dependencyLoading" @click="save" /></div></template></Toolbar>
       <Message v-if="lockedKeys.length" severity="info" :closable="false" class="mb-4">มี {{ lockedKeys.length }} สิทธิ์ที่ยังนำออกไม่ได้ เพราะถูกใช้ในตารางส่ง LINE ที่กำลังใช้งาน กรุณาพักหรือแก้ตารางก่อน</Message>
-      <ReportPickerPanel v-model="selected" :definitions="reportDefinitionsForTenant(catalog, tenant)" :locked-keys="lockedKeys" />
+      <ReportPickerPanel v-model="selected" :definitions="catalog.data" :locked-keys="lockedKeys" />
       <div v-if="dependencies?.items.length" class="mt-5 grid gap-2"><div class="font-semibold">ตาราง Active ที่ใช้สิทธิ์นี้</div><div v-for="item in dependencies.items" :key="item.reportKey" class="text-sm text-muted-color"><strong>{{ catalog.data.find((definition) => definition.reportKey === item.reportKey)?.label ?? item.reportKey }}</strong>: {{ item.schedules.map((schedule) => schedule.name).join(', ') }}<span v-if="item.additionalCount"> และอีก {{ item.additionalCount }} ตาราง</span></div></div>
     </div>
   </template>

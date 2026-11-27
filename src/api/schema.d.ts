@@ -1283,7 +1283,7 @@ export interface components {
             smlReadiness?: "UNCONFIGURED" | "UNTESTED" | "READY" | "FAILED";
             /** Format: date-time */
             nextScheduleAt?: string | null;
-            /** @description Allows Admin to grant and schedule the non-negative stock report for this tenant. Defaults to false. */
+            /** @description Tenant activation state for the non-negative stock report. Defaults to false and is set by the first explicit recipient grant. */
             stockNonnegativeEnabled?: boolean;
             /**
              * Format: uri
@@ -1314,7 +1314,7 @@ export interface components {
             accessEndsAt?: string;
         };
         TenantPatch: {
-            /** @description Enable the non-negative stock report for selection by this tenant's Admin. */
+            /** @description Legacy activation override for the non-negative stock report. Disabling requires removing recipient grants and LINE schedule selections. */
             stockNonnegativeEnabled?: boolean;
             name?: string;
             /** @enum {string} */

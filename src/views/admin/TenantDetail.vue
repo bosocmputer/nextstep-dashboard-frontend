@@ -80,10 +80,10 @@ const schedules = scheduleTable.rows;
 const recipientHasFilters = computed(() => Boolean(recipientTable.appliedGlobalSearch.value || recipientTable.appliedFilters.value.statuses.length || recipientTable.appliedFilters.value.permissionStates.length));
 const scheduleHasFilters = computed(() => Boolean(scheduleTable.appliedGlobalSearch.value || scheduleTable.appliedFilters.value.statuses.length || scheduleTable.appliedFilters.value.includeArchived));
 
-const tenantForm = reactive({ name: '', status: 'DISABLED' as Tenant['status'], accessEndsAt: new Date(), stockNonnegativeEnabled: false, version: 1 });
+const tenantForm = reactive({ name: '', status: 'DISABLED' as Tenant['status'], accessEndsAt: new Date(), version: 1 });
 const smlForm = reactive({ endpointUrl: '', configFileName: 'SMLConfigDATA.xml', databaseName: '', version: 0 });
 const refreshPolicyForm = reactive<DashboardRefreshPolicyInput>({ fastIntervalMinutes: 5, standardIntervalMinutes: 15, heavyIntervalMinutes: 30, version: 0 });
-const tenantFingerprint = computed(() => JSON.stringify({ name: tenantForm.name.trim(), status: tenantForm.status, accessEndsAt: tenantForm.accessEndsAt.getTime(), stockNonnegativeEnabled: tenantForm.stockNonnegativeEnabled }));
+const tenantFingerprint = computed(() => JSON.stringify({ name: tenantForm.name.trim(), status: tenantForm.status, accessEndsAt: tenantForm.accessEndsAt.getTime() }));
 const smlFingerprint = computed(() => JSON.stringify({ endpointUrl: smlForm.endpointUrl.trim(), configFileName: smlForm.configFileName.trim(), databaseName: smlForm.databaseName.trim() }));
 const tenantDirty = computed(() => !!tenant.value && tenantFingerprint.value !== tenantBaseline.value);
 const smlDirty = computed(() => smlLoaded.value && smlFingerprint.value !== smlBaseline.value);
@@ -183,7 +183,7 @@ async function load() {
   try {
     tenant.value = await adminApi.getTenant(tenantId);
     setAdminTenantContext(tenantId, tenant.value.name);
-    Object.assign(tenantForm, { name: tenant.value.name, status: tenant.value.status, accessEndsAt: new Date(tenant.value.accessEndsAt), stockNonnegativeEnabled: tenant.value.stockNonnegativeEnabled ?? false, version: tenant.value.version });
+    Object.assign(tenantForm, { name: tenant.value.name, status: tenant.value.status, accessEndsAt: new Date(tenant.value.accessEndsAt), version: tenant.value.version });
     tenantBaseline.value = tenantFingerprint.value;
     const [smlResult, policyResult] = await Promise.allSettled([
       adminApi.getSML(tenantId),
@@ -262,19 +262,14 @@ async function persistTenant() {
   if (!tenant.value || savingTenant.value) return;
   savingTenant.value = true;
   try {
-    const { stockNonnegativeEnabled, ...changes } = tenantForm;
     const updated = await adminApi.updateTenant(tenantId, {
-      ...changes, timezone: 'Asia/Bangkok', accessEndsAt: changes.accessEndsAt.toISOString(),
-      ...(stockNonnegativeEnabled !== (tenant.value.stockNonnegativeEnabled ?? false) ? { stockNonnegativeEnabled } : {})
+      ...tenantForm, timezone: 'Asia/Bangkok', accessEndsAt: tenantForm.accessEndsAt.toISOString()
     });
     tenant.value = updated; tenantForm.version = updated.version; tenantBaseline.value = tenantFingerprint.value;
     setAdminTenantContext(tenantId, updated.name);
     toast.add({ severity: 'success', summary: 'บันทึกร้านค้าแล้ว', life: 2500 });
   } catch (cause) {
-    const inUse = cause instanceof ApiError && cause.fieldErrors?.some((field) => field.code === 'REPORT_IN_USE');
-    toast.add({ severity: 'error', summary: 'บันทึกไม่สำเร็จ', detail: inUse
-      ? 'กรุณานำรายงานนี้ออกจากสิทธิ์ผู้รับและตารางส่ง LINE ก่อนปิดใช้งาน'
-      : errorMessage(cause), life: 5000 });
+    toast.add({ severity: 'error', summary: 'บันทึกไม่สำเร็จ', detail: errorMessage(cause), life: 5000 });
   } finally { savingTenant.value = false; }
 }
 
@@ -614,10 +609,7 @@ onBeforeUnmount(() => {
     <div class="card"><Tabs v-model:value="activeTab">
       <TabList><Tab value="overview">ข้อมูลร้าน</Tab><Tab value="sml">การเชื่อมต่อ SML</Tab><Tab value="refresh">ความสดและการดึงข้อมูล</Tab><Tab value="recipients">ผู้รับและสิทธิ์</Tab><Tab value="schedules">ตารางส่ง LINE</Tab></TabList>
       <TabPanels>
-        <TabPanel value="overview"><form class="grid grid-cols-1 md:grid-cols-2 gap-5 max-w-4xl" @submit.prevent="saveTenant"><div class="grid gap-2"><label for="tenant-name">ชื่อร้าน</label><InputText id="tenant-name" v-model="tenantForm.name" fluid /></div><div class="grid gap-2"><label for="tenant-status">สถานะ</label><Select input-id="tenant-status" aria-label="สถานะ" v-model="tenantForm.status" :options="['ACTIVE','DISABLED','EXPIRED']" fluid /></div><div class="grid gap-2"><label for="tenant-access-end">สิ้นสุดสิทธิ์ (เวลาไทย)</label><DatePicker input-id="tenant-access-end" v-model="tenantForm.accessEndsAt" show-icon show-time hour-format="24" fluid /></div><div v-if="tenant.stockNonnegativeEnabled !== undefined" class="md:col-span-2 grid gap-2">
-          <div class="flex items-center gap-2"><Checkbox v-model="tenantForm.stockNonnegativeEnabled" input-id="tenant-stock-nonnegative" binary /><label for="tenant-stock-nonnegative">เปิดรายงานสต็อกคงเหลือ (ไม่รวมมูลค่าติดลบ)</label></div>
-          <small class="text-muted-color">เมื่อเปิดใช้งาน ให้เลือกสิทธิ์ของผู้รับและรายงานในตารางส่ง LINE ตามต้องการ</small>
-        </div><div class="md:col-span-2 flex items-center gap-3"><Button type="submit" label="บันทึกข้อมูลร้าน" icon="pi pi-save" :loading="savingTenant" :disabled="savingTenant || !tenantDirty" /><small v-if="tenantDirty" class="text-orange-600">มีการแก้ไขที่ยังไม่บันทึก</small></div><div class="md:col-span-2 flex flex-wrap items-center justify-between gap-3 border-t border-surface pt-4"><div><div class="font-semibold">ลิงก์ Dashboard ของร้าน</div><small class="text-muted-color">ลิงก์นี้ไม่โอนหรือเพิ่มสิทธิ์ ผู้รับต้องยืนยัน LINE และได้รับสิทธิ์ร้านนี้อยู่แล้ว</small></div><Button label="คัดลอกลิงก์ Dashboard" icon="pi pi-copy" outlined :disabled="!tenant.viewerUrl" @click="copyDashboardLink" /></div></form><Accordion class="mt-6 max-w-4xl"><AccordionPanel value="technical"><AccordionHeader>ข้อมูลทางเทคนิค</AccordionHeader><AccordionContent><div class="flex flex-wrap items-center gap-3"><div><div class="text-sm text-muted-color">รหัสระบบ</div><code>{{ tenant.slug }}</code></div><Button label="คัดลอกรหัส" icon="pi pi-copy" text @click="copySlug" /></div></AccordionContent></AccordionPanel></Accordion></TabPanel>
+        <TabPanel value="overview"><form class="grid grid-cols-1 md:grid-cols-2 gap-5 max-w-4xl" @submit.prevent="saveTenant"><div class="grid gap-2"><label for="tenant-name">ชื่อร้าน</label><InputText id="tenant-name" v-model="tenantForm.name" fluid /></div><div class="grid gap-2"><label for="tenant-status">สถานะ</label><Select input-id="tenant-status" aria-label="สถานะ" v-model="tenantForm.status" :options="['ACTIVE','DISABLED','EXPIRED']" fluid /></div><div class="grid gap-2"><label for="tenant-access-end">สิ้นสุดสิทธิ์ (เวลาไทย)</label><DatePicker input-id="tenant-access-end" v-model="tenantForm.accessEndsAt" show-icon show-time hour-format="24" fluid /></div><div class="md:col-span-2 flex items-center gap-3"><Button type="submit" label="บันทึกข้อมูลร้าน" icon="pi pi-save" :loading="savingTenant" :disabled="savingTenant || !tenantDirty" /><small v-if="tenantDirty" class="text-orange-600">มีการแก้ไขที่ยังไม่บันทึก</small></div><div class="md:col-span-2 flex flex-wrap items-center justify-between gap-3 border-t border-surface pt-4"><div><div class="font-semibold">ลิงก์ Dashboard ของร้าน</div><small class="text-muted-color">ลิงก์นี้ไม่โอนหรือเพิ่มสิทธิ์ ผู้รับต้องยืนยัน LINE และได้รับสิทธิ์ร้านนี้อยู่แล้ว</small></div><Button label="คัดลอกลิงก์ Dashboard" icon="pi pi-copy" outlined :disabled="!tenant.viewerUrl" @click="copyDashboardLink" /></div></form><Accordion class="mt-6 max-w-4xl"><AccordionPanel value="technical"><AccordionHeader>ข้อมูลทางเทคนิค</AccordionHeader><AccordionContent><div class="flex flex-wrap items-center gap-3"><div><div class="text-sm text-muted-color">รหัสระบบ</div><code>{{ tenant.slug }}</code></div><Button label="คัดลอกรหัส" icon="pi pi-copy" text @click="copySlug" /></div></AccordionContent></AccordionPanel></Accordion></TabPanel>
         <TabPanel value="sml">
           <Message severity="info" :closable="false" class="mb-5">
             <strong>ตั้งค่า Java Web Service ของร้าน</strong>
