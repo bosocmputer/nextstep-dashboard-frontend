@@ -105,6 +105,7 @@ export const reportDefinitions: ReportDefinition[] = [
   { reportKey: 'gross_profit_by_product', version: '1.0.0', label: 'กำไรขั้นต้นตามสินค้า', category: 'GROSS_PROFIT', isSensitive: true, periodMode: 'DATE_RANGE' },
   { reportKey: 'gross_profit_by_ar_customer', version: '1.0.0', label: 'กำไรขั้นต้นตามลูกหนี้', category: 'GROSS_PROFIT', isSensitive: true, periodMode: 'DATE_RANGE' },
   { reportKey: 'stock_balance', version: '1.0.0', label: 'รายงานสต็อกคงเหลือ', category: 'INVENTORY', isSensitive: true, periodMode: 'AS_OF_DATE' },
+  { reportKey: 'stock_balance_nonnegative', version: '1.0.0', label: 'รายงานสต็อกคงเหลือ (ไม่รวมมูลค่าติดลบ)', category: 'INVENTORY', isSensitive: true, periodMode: 'AS_OF_DATE' },
   { reportKey: 'stock_reorder', version: '1.0.0', label: 'รายงานสินค้าถึงจุดสั่งซื้อ', category: 'INVENTORY', isSensitive: false, periodMode: 'CURRENT_ONLY' },
   { reportKey: 'ar_customer_movement', version: '1.0.0', label: 'รายงานความเคลื่อนไหวลูกหนี้', category: 'AR', isSensitive: true, periodMode: 'AS_OF_DATE' },
   { reportKey: 'ar_debt_receipt', version: '1.0.0', label: 'รายงานรับชำระหนี้', category: 'AR', isSensitive: true, periodMode: 'DATE_RANGE' },

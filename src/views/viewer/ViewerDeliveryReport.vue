@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import AppPageHeader from '@/components/AppPageHeader.vue';
 import ExecutiveChart from '@/components/dashboard/ExecutiveChart.vue';
+import ReportDonut from '@/components/dashboard/ReportDonut.vue';
 import { ApiError, viewerApi, type DeliveryContext, type DeliveryContextReport, type ReportKey } from '@/api';
 import { useViewerSession } from '@/stores/viewer';
 import { comparisonPeriodText, formatDashboardValue, formatPeriodRange } from '@/utils/dashboard';
@@ -80,6 +81,7 @@ watch([tenantId, deliveryId, reportKey], load);
     </div>
     <div class="grid grid-cols-1 2xl:grid-cols-2 gap-5">
       <article v-for="visualization in dashboard.visualizations" :key="visualization.key" class="card delivery-chart"><h2>{{ visualization.title }}</h2><ExecutiveChart :visualization="visualization" /></article>
+      <ReportDonut :report-key="dashboard.reportKey" :visualizations="dashboard.visualizations" />
     </div>
   </template>
   <Message v-else-if="item" severity="warn" :closable="false">Snapshot สรุปของรายงานนี้หมดอายุแล้ว ระบบเก็บประวัติว่ารายงานนี้เคยถูกส่ง แต่จะไม่ดึง SQL ใหม่โดยอัตโนมัติ</Message>

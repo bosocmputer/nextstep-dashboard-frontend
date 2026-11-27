@@ -1,6 +1,6 @@
 ---
 status: current
-last_verified: 2026-09-20
+last_verified: 2026-11-27
 source_of_truth: [src/router/index.ts, src/utils/viewerRouting.ts, src/views/viewer/ViewerShell.vue, src/views/admin/ScheduleEditor.vue, src/views/admin/TenantDetail.vue, src/views/admin/ReportRuns.vue, src/views/admin/OperationalIncidents.vue, src/views/admin/OperationalIncidentDetail.vue, src/components/operations/IncidentDiagnosisPanel.vue, src/utils/incidentDiagnosis.ts, src/composables/useServerTable.ts, src/utils/adminTableFilters.ts]
 tags: [frontend, viewer, admin, routing]
 ---
@@ -106,6 +106,7 @@ Permission and schedule selection are different concepts:
 - Permission = reports a recipient may open in the tenant dashboard.
 - Schedule report set = reports included in one LINE occurrence.
 - Every selected recipient must have permission for every report selected by an active schedule.
+- The non-negative stock report starts disabled for every tenant. An Admin enables it on the tenant overview before selecting it for recipients or LINE schedules. Remove existing selections before turning it off.
 
 ## Admin Table Navigation
 

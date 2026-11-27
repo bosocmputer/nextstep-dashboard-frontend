@@ -1,4 +1,4 @@
-import { adminApi, type AdminReportCatalog } from '@/api';
+import { adminApi, type AdminReportCatalog, type Tenant } from '@/api';
 
 let cached: AdminReportCatalog | undefined;
 let pending: Promise<AdminReportCatalog> | undefined;
@@ -17,4 +17,8 @@ export async function loadAdminReportCatalog(signal?: AbortSignal): Promise<Admi
 export function clearAdminReportCatalog(): void {
   cached = undefined;
   pending = undefined;
+}
+
+export function reportDefinitionsForTenant(catalog: AdminReportCatalog, tenant: Tenant): AdminReportCatalog['data'] {
+  return catalog.data.filter((item) => item.reportKey !== 'stock_balance_nonnegative' || tenant.stockNonnegativeEnabled === true);
 }

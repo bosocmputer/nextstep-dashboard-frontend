@@ -1,6 +1,6 @@
 ---
 status: current
-last_verified: 2026-07-21
+last_verified: 2026-11-27
 source_of_truth: [src/main.ts, src/constants/themeConstants.ts, src/layout/AppShell.vue, src/components/dashboard/ExecutiveChart.vue, src/components/operations/IncidentDiagnosisPanel.vue]
 tags: [frontend, ui, accessibility, performance]
 ---
@@ -36,6 +36,7 @@ tags: [frontend, ui, accessibility, performance]
   containment, then the next action. Hashes and raw transport fields remain out
   of the primary Admin surface.
 - Narrow ranking/composition charts use semantic lists; trend charts retain bounded ticks and reduced motion.
+- Report detail and delivery snapshots show a donut with a text legend. Ranked slices describe the displayed subset, payment slices use positive amounts, and reorder slices count items by shortage band. Trend series differ by hue and the comparison line also uses a dash pattern.
 
 ## Performance Budgets
 

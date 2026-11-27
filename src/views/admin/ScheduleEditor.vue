@@ -10,7 +10,7 @@ import ReportPickerPanel from '@/components/admin/ReportPickerPanel.vue';
 import SakaiTableHeader from '@/components/table/SakaiTableHeader.vue';
 import { useSakaiFilterMenu } from '@/composables/useSakaiFilterMenu';
 import { beginAdminTenantContext, setAdminTenantContext } from '@/stores/adminTenantContext';
-import { loadAdminReportCatalog } from '@/stores/reportCatalog';
+import { loadAdminReportCatalog, reportDefinitionsForTenant } from '@/stores/reportCatalog';
 import { errorMessage, formatDateTime } from '@/utils/format';
 import { schedulePeriodExample, schedulePeriodGroupDetail, schedulePeriodOptions, type SchedulePeriodMode } from '@/utils/schedulePeriodPresentation';
 
@@ -247,7 +247,7 @@ onBeforeUnmount(() => { controller.abort('unmount'); previewController?.abort('u
       <div class="card">
         <div class="grid gap-2 max-w-3xl mb-5"><label for="schedule-name">ชื่อตารางส่ง LINE</label><InputText id="schedule-name" v-model="form.name" :disabled="readOnly" placeholder="เช่น สรุปผู้บริหารทุกเช้า" fluid /></div>
         <div class="flex flex-wrap items-center justify-between gap-3 mb-5"><div><h2 class="text-lg font-semibold m-0">1. รายงานใน LINE รอบนี้: {{ form.reportKeys.length.toLocaleString('th-TH') }} รายงาน</h2><p class="text-muted-color mt-1 mb-0">การเลือกนี้กำหนดสิ่งที่ส่งจริง ไม่ใช่สิทธิ์ทั้งหมดของผู้รับ · สูงสุด {{ maxReports }} รายงาน</p></div><Tag :value="`1 LINE Card · ${form.reportKeys.length}/${maxReports} รายงาน${preview ? ` · ${(preview.payloadBytes / 1024).toFixed(1)} KB / ${(catalog.limits.maxFlexPayloadBytes / 1024).toFixed(0)} KB` : ''}`" severity="info" /></div>
-        <ReportPickerPanel v-model="form.reportKeys" :definitions="catalog.data" :max-selected="maxReports" :disabled="readOnly" ordered />
+        <ReportPickerPanel v-model="form.reportKeys" :definitions="reportDefinitionsForTenant(catalog, tenant)" :max-selected="maxReports" :disabled="readOnly" ordered />
       </div>
 
       <div class="card">

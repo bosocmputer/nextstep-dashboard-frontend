@@ -1283,6 +1283,8 @@ export interface components {
             smlReadiness?: "UNCONFIGURED" | "UNTESTED" | "READY" | "FAILED";
             /** Format: date-time */
             nextScheduleAt?: string | null;
+            /** @description Allows Admin to grant and schedule the non-negative stock report for this tenant. Defaults to false. */
+            stockNonnegativeEnabled?: boolean;
             /**
              * Format: uri
              * @description Canonical Dashboard link generated from configured PUBLIC_BASE_URL; opening it never grants access.
@@ -1312,6 +1314,8 @@ export interface components {
             accessEndsAt?: string;
         };
         TenantPatch: {
+            /** @description Enable the non-negative stock report for selection by this tenant's Admin. */
+            stockNonnegativeEnabled?: boolean;
             name?: string;
             /** @enum {string} */
             timezone?: "Asia/Bangkok";
@@ -1476,7 +1480,7 @@ export interface components {
             hasMore: boolean;
         };
         /** @enum {string} */
-        ReportKey: "sales_goods_services" | "purchase_goods_payables" | "gross_profit_by_product" | "gross_profit_by_ar_customer" | "stock_balance" | "stock_reorder" | "ar_customer_movement" | "ar_debt_receipt" | "cash_bank_receipts" | "cash_bank_payments";
+        ReportKey: "sales_goods_services" | "purchase_goods_payables" | "gross_profit_by_product" | "gross_profit_by_ar_customer" | "stock_balance" | "stock_balance_nonnegative" | "stock_reorder" | "ar_customer_movement" | "ar_debt_receipt" | "cash_bank_receipts" | "cash_bank_payments";
         ReportDefinition: {
             reportKey: components["schemas"]["ReportKey"];
             version: string;

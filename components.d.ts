@@ -42,6 +42,7 @@ declare module 'vue' {
     Password: typeof import('primevue/password')['default']
     ProgressBar: typeof import('primevue/progressbar')['default']
     ProgressSpinner: typeof import('primevue/progressspinner')['default']
+    ReportDonut: typeof import('./src/components/dashboard/ReportDonut.vue')['default']
     ReportPeriodToolbar: typeof import('./src/components/dashboard/ReportPeriodToolbar.vue')['default']
     ReportPickerPanel: typeof import('./src/components/admin/ReportPickerPanel.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
