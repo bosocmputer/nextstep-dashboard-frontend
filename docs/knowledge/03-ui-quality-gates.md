@@ -53,3 +53,5 @@ tags: [frontend, ui, accessibility, performance]
 - `typecheck`, contract verification, lint, unit tests, and production build
 - Browser checks at 390px and 1440px, including keyboard, dark mode, loading/empty/error/session-expired states
 - Console and network inspection for unexpected requests, especially SML-triggering viewer calls
+
+- In the tenant Reports tab, long SQL and wide result tables scroll inside the content area without expanding the admin layout. The SQL block is keyboard-focusable.

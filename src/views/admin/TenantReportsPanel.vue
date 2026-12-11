@@ -89,11 +89,11 @@ async function poll(key: ReportKey, runId: string) {
 </script>
 
 <template>
-  <section class="grid gap-4">
+  <section class="grid min-w-0 grid-cols-1 gap-4">
     <h2 class="text-xl font-semibold m-0">{{ catalog ? `รายงานทั้งหมด ${catalog.data.length} รายงาน` : 'รายงาน' }}</h2>
     <Message v-if="error" severity="error" :closable="false">{{ error }}</Message>
     <div v-if="catalog" class="flex flex-wrap items-end gap-4">
-      <div class="grid gap-2 flex-1 min-w-56">
+      <div class="grid min-w-0 grow basis-56 gap-2">
         <label for="tenant-report">รายงาน</label>
         <Select input-id="tenant-report" v-model="reportKey" :options="catalog.data" option-label="label" option-value="reportKey" :disabled="busy" fluid />
       </div>
@@ -113,14 +113,14 @@ async function poll(key: ReportKey, runId: string) {
       <Button label="รันรายงาน" :disabled="busy || !canQuery" @click="submit(true)" />
     </div>
     <p v-if="catalog" class="text-sm text-muted-color m-0">รันกับร้านนี้ผ่านคิวรายงาน ผลจะแสดงที่นี่โดยไม่มีการส่ง LINE</p>
-    <div v-if="plan" class="grid gap-3">
+    <div v-if="plan" class="grid min-w-0 grid-cols-1 gap-3">
       <h3 class="text-base font-semibold m-0">SQL และช่วงข้อมูล {{ plan.period.dateFrom }} ถึง {{ plan.period.dateTo }}</h3>
       <article v-for="step in plan.steps" :key="step.name">
         <h4 class="text-sm font-medium">{{ step.name }}</h4>
-        <pre class="overflow-auto max-h-80 rounded-border border border-surface p-3 m-0"><code>{{ step.sql }}</code></pre>
+        <pre tabindex="0" :aria-label="`SQL ${step.name}`" class="m-0 max-h-80 min-w-0 overflow-auto rounded-border border border-surface p-3"><code>{{ step.sql }}</code></pre>
       </article>
     </div>
-    <div v-if="result" class="grid gap-3" aria-live="polite">
+    <div v-if="result" class="grid min-w-0 grid-cols-1 gap-3" aria-live="polite">
       <div class="flex gap-3 items-center">
         <strong>{{ statusLabel(result.run.status) }}</strong>
         <span v-if="result.run.safeErrorMessage">{{ result.run.safeErrorMessage }}</span>
