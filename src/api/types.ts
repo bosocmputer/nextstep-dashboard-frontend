@@ -101,10 +101,13 @@ export interface DataPage<T> {
 
 export const reportDefinitions: ReportDefinition[] = [
   { reportKey: 'sales_goods_services', version: '1.0.0', label: 'รายงานขายสินค้าและบริการ', category: 'SALES', isSensitive: false, periodMode: 'DATE_RANGE' },
+  { reportKey: 'sales_bill_discount', version: '1.0.0', label: 'รายงานส่วนลดท้ายบิล', category: 'SALES', isSensitive: true, periodMode: 'DATE_RANGE' },
+  { reportKey: 'sales_item_loss', version: '1.0.0', label: 'รายงานขายสินค้าขายขาดทุน', category: 'SALES', isSensitive: true, periodMode: 'DATE_RANGE' },
   { reportKey: 'purchase_goods_payables', version: '1.0.0', label: 'รายงานซื้อสินค้าและตั้งหนี้', category: 'PURCHASE', isSensitive: true, periodMode: 'DATE_RANGE' },
   { reportKey: 'gross_profit_by_product', version: '1.0.0', label: 'กำไรขั้นต้นตามสินค้า', category: 'GROSS_PROFIT', isSensitive: true, periodMode: 'DATE_RANGE' },
   { reportKey: 'gross_profit_by_ar_customer', version: '1.0.0', label: 'กำไรขั้นต้นตามลูกหนี้', category: 'GROSS_PROFIT', isSensitive: true, periodMode: 'DATE_RANGE' },
   { reportKey: 'stock_balance', version: '1.0.0', label: 'รายงานสต็อกคงเหลือ', category: 'INVENTORY', isSensitive: true, periodMode: 'AS_OF_DATE' },
+  { reportKey: 'stock_balance_nonnegative', version: '1.0.0', label: 'รายงานสต็อกคงเหลือ (ไม่รวมมูลค่าติดลบ)', category: 'INVENTORY', isSensitive: true, periodMode: 'AS_OF_DATE' },
   { reportKey: 'stock_reorder', version: '1.0.0', label: 'รายงานสินค้าถึงจุดสั่งซื้อ', category: 'INVENTORY', isSensitive: false, periodMode: 'CURRENT_ONLY' },
   { reportKey: 'ar_customer_movement', version: '1.0.0', label: 'รายงานความเคลื่อนไหวลูกหนี้', category: 'AR', isSensitive: true, periodMode: 'AS_OF_DATE' },
   { reportKey: 'ar_debt_receipt', version: '1.0.0', label: 'รายงานรับชำระหนี้', category: 'AR', isSensitive: true, periodMode: 'DATE_RANGE' },
@@ -113,3 +116,7 @@ export const reportDefinitions: ReportDefinition[] = [
 ];
 
 export const reportDefinitionByKey = new Map(reportDefinitions.map((item) => [item.reportKey, item]));
+
+export type AdminTenantReportInput = components['schemas']['AdminTenantReportInput'];
+export type AdminTenantReportPlan = components['schemas']['AdminTenantReportPlan'];
+export type AdminTenantReportResult = components['schemas']['AdminTenantReportResult'];

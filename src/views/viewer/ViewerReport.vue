@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useConfirm } from 'primevue/useconfirm';
 import { useToast } from 'primevue/usetoast';
 import ExecutiveChart from '@/components/dashboard/ExecutiveChart.vue';
+import ReportDonut from '@/components/dashboard/ReportDonut.vue';
 import ReportPeriodToolbar from '@/components/dashboard/ReportPeriodToolbar.vue';
 import SakaiTableHeader from '@/components/table/SakaiTableHeader.vue';
 import { cloneSakaiFilterState, useSakaiFilterMenu } from '@/composables/useSakaiFilterMenu';
@@ -13,6 +14,7 @@ import { useViewerSession } from '@/stores/viewer';
 import { comparisonPeriodText, formatDashboardValue, formatPeriodRange, periodLabel } from '@/utils/dashboard';
 import { errorMessage, formatDateTime, formatSourceCollection } from '@/utils/format';
 import { periodModeForReport, selectionForMode, selectionFromReportPeriod, selectionToRunInput, type ReportPeriodSelection } from '@/utils/reportPeriod';
+import SalesBillDialog from '@/components/dashboard/SalesBillDialog.vue';
 import { formatReportCell, presentationFor, reportColumnClass, visibleReportColumns, type ReportColumnDefinition } from '@/utils/reportPresentation';
 import { cleanViewerQuery, validSnapshotRunId, validViewerRunId } from '@/utils/viewerSnapshot';
 import { freshnessPresentation, progressPresentation, typicalDurationText } from '@/utils/freshness';
@@ -34,6 +36,7 @@ const cachedSnapshot = ref<DashboardSnapshot>();
 const expiredSnapshot = ref<DashboardSnapshot>();
 const rows = ref<Record<string, unknown>[]>([]);
 const columns = ref<string[]>([]);
+const selectedBill = ref<Record<string, unknown>>();
 const rowPage = ref(0);
 type TablePageSize = 25 | 50 | 100;
 const rowPageSize = ref<TablePageSize>(25);
@@ -94,7 +97,7 @@ const elapsedSeconds = computed(() => {
 });
 const sourceFinishedAt = computed(() => cachedSnapshot.value?.sourceFinishedAt ?? run.value?.finishedAt ?? dashboard.value?.generatedAt);
 const sourceLabel = computed(() => sourceFinishedAt.value ? formatSourceCollection(cachedSnapshot.value?.sourceStartedAt, sourceFinishedAt.value, cachedSnapshot.value?.sourceConsistency) : undefined);
-const displayedPeriodLabel = computed(() => dashboard.value ? `${periodLabel(dashboard.value.period.preset)} · ${formatPeriodRange(dashboard.value.period)}` : run.value?.dateFrom && run.value.dateTo ? formatPeriodRange({ preset: run.value.periodPreset as ReportDashboard['period']['preset'], dateFrom: run.value.dateFrom, dateTo: run.value.dateTo }) : 'ยังไม่มีข้อมูล');
+const displayedPeriodLabel = computed(() => dashboard.value ? `${periodLabel(dashboard.value.period.preset)} · ${formatPeriodRange(dashboard.value.period)}` : run.value?.dateFrom && run.value.dateTo ? formatPeriodRange({ preset: run.value.periodPreset as ReportDashboard['period']['preset'], dateFrom: run.value.dateFrom, dateTo: run.value.dateTo, windowStart: run.value.windowStart, windowEnd: run.value.windowEnd }) : 'ยังไม่มีข้อมูล');
 const columnOptions = computed(() => presentationFor(reportKey.value, columns.value));
 const displayedColumns = computed(() => visibleReportColumns(reportKey.value, columns.value, selectedColumnKeys.value));
 const mobileSummaryColumns = computed(() => displayedColumns.value.filter((column) => column.mobilePriority >= 4).slice(0, 6));
@@ -246,7 +249,7 @@ async function loadExistingRun(context: number, selectedTenantId: string, select
 }
 
 async function replaySnapshot() {
-  if (!run.value) return;
+  if (!run.value || run.value.periodPreset === 'BUSINESS_DAY') return;
   await startRun(selectedPeriod.value);
 }
 
@@ -328,7 +331,7 @@ async function loadRows(pageNumber = 0, pageSize: TablePageSize = rowPageSize.va
     }
     const keyedRows = page.data.map((row, index) => ({ ...row, __rowKey: `${selectedRunId}:${page.rowOrdinals[index]}` }));
     rows.value = keyedRows;
-    columns.value = [...new Set([...columns.value, ...page.columns])];
+    columns.value = [...new Set([...columns.value, ...page.columns.filter((column) => column !== 'bill_lines')])];
     rowFilterCapabilities.value = page.filterCapabilities;
     initializeRowFilterState(page.filterCapabilities);
     if (initializeColumns) selectedColumnKeys.value = visibleReportColumns(selectedReportKey, columns.value).map((column) => column.key);
@@ -482,6 +485,7 @@ function toggleMobileRow(row: Record<string, unknown>) {
   expandedMobileRows.value = next;
 }
 function resetRows() {
+  selectedBill.value = undefined;
   rows.value = []; columns.value = []; selectedColumnKeys.value = []; expandedMobileRows.value = new Set();
   rowPage.value = 0; rowPageSize.value = 25; rowTotal.value = 0; rowFilterCapabilities.value = [];
   rowPrimeFilters.value = {}; rowFilterOperators.value = {}; appliedRowFilters.value = [];
@@ -539,6 +543,7 @@ onBeforeUnmount(() => { document.removeEventListener('visibilitychange', handleV
 <template>
   <AppPageHeader :title="definition?.label ?? 'รายงาน'" desktop-mode="viewerCompact"><template #back><Button label="ภาพรวมร้าน" icon="pi pi-arrow-left" text class="report-back-action touch-action" @click="router.push(`/app/tenant/${tenantId}`)" /></template><template #actions><div class="report-heading-actions"><div class="flex flex-wrap gap-2"><Tag v-if="snapshotMode" severity="info" value="ข้อมูลจาก LINE" /><Tag v-if="cachedSnapshot" :severity="freshness.severity" :icon="freshness.icon" :value="freshness.label" /><Tag v-if="showRunStatus" :severity="statusSeverity" :value="statusLabel" /></div><Button v-if="run?.status === 'QUEUED'" icon="pi pi-times" severity="danger" outlined rounded aria-label="ยกเลิกงานที่รอคิว" @click="cancel" /><Button v-else-if="active" icon="pi pi-eye-slash" severity="secondary" outlined rounded aria-label="หยุดติดตามความคืบหน้า" @click="stopFollowing" /></div></template></AppPageHeader>
 
+  <Message v-if="reportKey === 'sales_item_loss'" severity="info" :closable="false" class="mb-4">คำนวณจากยอดก่อนหักส่วนลดท้ายบิล โดยใช้ต้นทุนที่ SML บันทึกไว้</Message>
   <ReportPeriodToolbar desktop-mode="compact" :mode="periodMode" :selection="selectedPeriod" :displayed-label="displayedPeriodLabel" :source-label="sourceLabel" :action-label="periodMode === 'CURRENT_ONLY' ? 'ดูสถานะล่าสุด' : 'ดูช่วงนี้'" force-action-label="ดึงใหม่จาก SML" :loading="loading || cacheLoading" :disabled="forceConfirmOpen" @apply="resolveSnapshot" @force="requestForceRefresh" />
 
   <Message v-if="cachedSnapshot?.sourceConsistency === 'CHUNK_WINDOW'" severity="info" :closable="false" class="mb-4">รายงานนี้รวบรวมจาก SML หลายช่วงย่อยและไม่ใช่ Snapshot ณ วินาทีเดียว · {{ formatSourceCollection(cachedSnapshot.sourceStartedAt, cachedSnapshot.sourceFinishedAt, cachedSnapshot.sourceConsistency) }}</Message>
@@ -546,7 +551,10 @@ onBeforeUnmount(() => { document.removeEventListener('visibilitychange', handleV
   <Message v-if="error" severity="error" :closable="false" class="mb-4">{{ error }}</Message>
   <Message v-if="expiredSnapshot && !cachedSnapshot" severity="warn" :closable="false" class="mb-4"><div class="flex flex-wrap items-center justify-between gap-3"><span>ข้อมูลล่าสุดไม่พร้อมใช้งาน Snapshot เดิมดึงจาก SML เมื่อ {{ formatDateTime(expiredSnapshot.sourceFinishedAt) }} และจะไม่แสดงเป็น KPI หลักโดยอัตโนมัติ</span><Button label="เปิดดู Snapshot เดิม" icon="pi pi-history" size="small" severity="secondary" @click="showExpiredSnapshot" /></div></Message>
   <Message v-if="cachedSnapshot?.freshnessStatus === 'STALE' || cachedSnapshot?.freshnessStatus === 'REFRESHING'" severity="warn" :closable="false" class="mb-4">กำลังแสดง Snapshot ที่ดึงจาก SML เมื่อ {{ formatDateTime(cachedSnapshot.sourceFinishedAt) }}<template v-if="backgroundRefreshing"> ระหว่างดึงข้อมูลใหม่</template><template v-else> หากต้องการข้อมูลล่าสุดให้กด “ดึงใหม่จาก SML”</template></Message>
-  <Message v-if="snapshotMissing && run" severity="warn" :closable="false" class="mb-4"><div class="flex flex-wrap items-center justify-between gap-3"><span>ข้อมูลสรุปชุดนี้หมดอายุแล้ว กรุณาดึงข้อมูลใหม่จากฐานร้าน</span><Button :label="reportKey === 'stock_reorder' ? 'ดูสถานะปัจจุบัน' : 'ดึงข้อมูลช่วงเดิมใหม่'" icon="pi pi-refresh" size="small" @click="replaySnapshot" /></div></Message>
+  <Message v-if="snapshotMissing && run" severity="warn" :closable="false" class="mb-4">
+    <span v-if="run.periodPreset === 'BUSINESS_DAY'">ข้อมูลสรุปตามเวลาตัดยอดชุดนี้หมดอายุแล้ว กรุณาเปิดลิงก์จาก LINE รอบล่าสุด</span>
+    <div v-else class="flex flex-wrap items-center justify-between gap-3"><span>ข้อมูลสรุปชุดนี้หมดอายุแล้ว กรุณาดึงข้อมูลใหม่จากฐานร้าน</span><Button :label="reportKey === 'stock_reorder' ? 'ดูสถานะปัจจุบัน' : 'ดึงข้อมูลช่วงเดิมใหม่'" icon="pi pi-refresh" size="small" @click="replaySnapshot" /></div>
+  </Message>
   <section v-if="loading || backgroundRefreshing" class="card report-panel" aria-live="polite"><div class="flex flex-col items-center text-center gap-3 py-3"><ProgressSpinner style="width: 2.5rem; height: 2.5rem" stroke-width="6" /><div><h2 class="text-lg m-0">{{ snapshotMode ? 'กำลังเปิดข้อมูลจาก LINE' : cacheLoading ? 'กำลังค้นหา Snapshot' : progressLabel }}</h2><p class="text-muted-color mt-1 mb-0">{{ snapshotMode ? 'กำลังโหลด Snapshot ที่ใช้สร้างข้อความ โดยไม่ดึง SQL ใหม่' : cacheLoading ? 'กำลังอ่าน Cache โดยไม่ดึง SQL ใหม่' : `ใช้เวลาแล้ว ${elapsedSeconds.toLocaleString('th-TH')} วินาที` }}<span v-if="!cacheLoading && typicalDuration"> · {{ typicalDuration }}</span><span v-if="!snapshotMode && !cacheLoading && run?.queuePosition"> · ลำดับคิว {{ run.queuePosition }}</span></p><p v-if="!cacheLoading && run?.progress?.expectedP90Ms && elapsedSeconds * 1000 > run.progress.expectedP90Ms" class="text-orange-600 mt-2 mb-0">ใช้เวลานานกว่าปกติ แต่ระบบยังทำงานอยู่</p></div></div><ProgressBar mode="indeterminate" style="height: .35rem" class="mt-4" /></section>
 
   <Tabs v-if="dashboard && run" v-model:value="activeTab" class="report-tabs">
@@ -557,8 +565,13 @@ onBeforeUnmount(() => { document.removeEventListener('visibilitychange', handleV
         <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-5">
           <article v-for="metric in dashboard.kpis" :key="metric.key" class="card dashboard-card report-kpi"><span class="text-sm text-muted-color">{{ metric.label }}</span><strong>{{ formatDashboardValue(metric.value, metric.unit) }}</strong><span v-if="metric.comparison.availability === 'AVAILABLE'" class="metric-comparison"><span><i :class="metric.comparison.direction === 'UP' ? 'pi pi-arrow-up-right' : metric.comparison.direction === 'DOWN' ? 'pi pi-arrow-down-right' : 'pi pi-minus'" /> {{ formatDashboardValue(metric.comparison.delta, metric.unit) }}</span><span>{{ comparisonPeriodText(dashboard.comparisonPeriod) }}</span></span><span v-else class="metric-comparison"><span>ไม่มีข้อมูลเปรียบเทียบที่เทียบช่วงเวลาเดียวกันได้</span></span></article>
         </div>
-        <div class="grid grid-cols-1 2xl:grid-cols-2 gap-5"><article v-for="visualization in dashboard.visualizations" :key="visualization.key" class="card dashboard-card report-panel"><h2 class="chart-title">{{ visualization.title }}</h2><ExecutiveChart :visualization="visualization" /></article></div>
-        <div v-if="!dashboard.visualizations.length" class="card report-panel text-center text-muted-color"><i class="pi pi-chart-bar text-3xl" /><p class="mb-0">ช่วงนี้ไม่มีข้อมูลเพียงพอสำหรับสร้างกราฟ</p></div>
+        <div class="grid grid-cols-1 2xl:grid-cols-2 gap-5">
+          <article v-for="visualization in dashboard.visualizations" :key="visualization.key" class="card dashboard-card report-panel">
+            <h2 class="chart-title">{{ visualization.title }}</h2>
+            <ExecutiveChart :visualization="visualization" />
+          </article>
+          <ReportDonut :report-key="dashboard.reportKey" :visualizations="dashboard.visualizations" />
+        </div>
       </TabPanel>
       <TabPanel value="detail">
         <Message v-if="detailRowsUnavailable" severity="info" :closable="false"><div class="flex flex-wrap items-center justify-between gap-3"><span>ข้อมูลแถวรายละเอียดเป็นข้อมูลชั่วคราวและหมดอายุแล้ว แต่ภาพรวมยังเปิดดูได้ กรุณาดึง SQL ใหม่เมื่อต้องการตรวจรายการ</span><Button :label="reportKey === 'stock_reorder' ? 'ดูสถานะปัจจุบัน' : 'ดึงข้อมูลช่วงเดิมใหม่'" icon="pi pi-refresh" size="small" @click="replaySnapshot" /></div></Message>
@@ -570,14 +583,15 @@ onBeforeUnmount(() => { document.removeEventListener('visibilitychange', handleV
           <div class="card table-card report-panel">
             <small v-if="rowFilterError" class="block text-red-600 mt-2" role="alert">{{ rowFilterError }}</small>
             <small class="block text-muted-color mt-2">การกรองและเปลี่ยนหน้าอ่านจาก Snapshot ที่บันทึกไว้เท่านั้น ไม่ดึงข้อมูลใหม่จาก SML</small>
-            <div class="hidden md:block mt-4"><DataTable v-model:filters="rowPrimeFilters" :value="rows" :loading="loadingRows" data-key="__rowKey" lazy paginator :first="rowPage * rowPageSize" :rows="rowPageSize" :total-records="rowTotal" :rows-per-page-options="[25, 50, 100]" filter-display="menu" row-hover show-gridlines scrollable striped-rows current-page-report-template="หน้า {currentPage} จาก {totalPages} · ทั้งหมด {totalRecords} รายการ" paginator-template="RowsPerPageDropdown FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink CurrentPageReport" @page="changeRowsPage" @filter="applyRowFilters"><template #header><SakaiTableHeader v-model:global-search="rowGlobalSearch" :loading="loadingRows" :has-filters="rowHasFilters" mobile-filters @clear="clearRowFilter" @open-mobile-filters="openMobileRowFilters" /></template><Column v-for="column in displayedColumns" :key="column.key" :field="column.key" :header="column.label" :frozen="column.frozen" align-frozen="left" :header-class="reportColumnClass(column)" :body-class="reportColumnClass(column)" :show-filter-menu="rowCapabilityByKey.has(column.key)" :show-filter-match-modes="false"><template #body="{ data }"><span class="safe-wrap" :class="{ 'metric-value': column.dataType === 'NUMBER' }">{{ formatReportCell(data[column.key], column) }}</span></template><template v-if="rowCapabilityByKey.has(column.key)" #filter="{ filterModel }"><DatePicker v-if="rowCapabilityByKey.get(column.key)?.dataType === 'DATE'" v-model="filterModel.value" selection-mode="range" date-format="dd/mm/yy" placeholder="เลือกช่วงวันที่" /><div v-else class="grid gap-2"><Select v-model="rowFilterOperators[column.key]" :options="rowOperatorOptions(rowCapabilityByKey.get(column.key)!)" option-label="label" option-value="value" aria-label="เงื่อนไขตัวกรอง" /><InputText v-model="filterModel.value" :placeholder="rowCapabilityByKey.get(column.key)?.dataType === 'NUMBER' ? 'กรอกตัวเลข' : 'กรอกคำค้นหา'" /></div></template></Column><template #empty><div class="py-8 text-center text-muted-color">{{ loadingRows ? 'กำลังโหลดข้อมูล' : 'ไม่พบข้อมูลที่ตรงกับตัวกรอง' }} <Button v-if="rowHasFilters" label="ล้างตัวกรอง" text size="small" @click="clearRowFilter" /></div></template></DataTable></div>
-            <div class="md:hidden grid gap-3 mt-4" aria-label="รายละเอียดรายงานแบบมือถือ"><article v-for="row in rows" :key="String(row.__rowKey)" class="mobile-row"><div v-for="column in mobileColumns(row)" :key="column.key" class="flex items-start justify-between gap-4"><span class="text-xs text-muted-color safe-wrap">{{ column.label }}</span><strong class="text-sm safe-wrap" :class="column.dataType === 'NUMBER' ? 'text-right metric-value' : 'text-left'">{{ formatReportCell(row[column.key], column) }}</strong></div><Button v-if="displayedColumns.length > mobileSummaryColumns.length" :label="expandedMobileRows.has(String(row.__rowKey)) ? 'แสดงน้อยลง' : 'ดูรายละเอียดเพิ่ม'" :icon="expandedMobileRows.has(String(row.__rowKey)) ? 'pi pi-angle-up' : 'pi pi-angle-down'" text size="small" class="justify-self-start" @click="toggleMobileRow(row)" /></article><div v-if="!loadingRows && !rows.length" class="py-8 text-center text-muted-color">ไม่พบข้อมูลที่ตรงกับตัวกรอง</div></div>
+            <div class="hidden md:block mt-4"><DataTable v-model:filters="rowPrimeFilters" :value="rows" :loading="loadingRows" data-key="__rowKey" lazy paginator :first="rowPage * rowPageSize" :rows="rowPageSize" :total-records="rowTotal" :rows-per-page-options="[25, 50, 100]" filter-display="menu" row-hover show-gridlines scrollable striped-rows current-page-report-template="หน้า {currentPage} จาก {totalPages} · ทั้งหมด {totalRecords} รายการ" paginator-template="RowsPerPageDropdown FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink CurrentPageReport" @page="changeRowsPage" @filter="applyRowFilters"><template #header><SakaiTableHeader v-model:global-search="rowGlobalSearch" :loading="loadingRows" :has-filters="rowHasFilters" mobile-filters @clear="clearRowFilter" @open-mobile-filters="openMobileRowFilters" /></template><Column v-for="column in displayedColumns" :key="column.key" :field="column.key" :header="column.label" :frozen="column.frozen" align-frozen="left" :header-class="reportColumnClass(column)" :body-class="reportColumnClass(column)" :show-filter-menu="rowCapabilityByKey.has(column.key)" :show-filter-match-modes="false"><template #body="{ data }"><Button v-if="column.key === 'doc_no' && data.bill_lines" :label="String(data.doc_no)" text size="small" @click="selectedBill = data" /><span v-else class="safe-wrap" :class="{ 'metric-value': column.dataType === 'NUMBER' }">{{ formatReportCell(data[column.key], column) }}</span></template><template v-if="rowCapabilityByKey.has(column.key)" #filter="{ filterModel }"><DatePicker v-if="rowCapabilityByKey.get(column.key)?.dataType === 'DATE'" v-model="filterModel.value" selection-mode="range" date-format="dd/mm/yy" placeholder="เลือกช่วงวันที่" /><div v-else class="grid gap-2"><Select v-model="rowFilterOperators[column.key]" :options="rowOperatorOptions(rowCapabilityByKey.get(column.key)!)" option-label="label" option-value="value" aria-label="เงื่อนไขตัวกรอง" /><InputText v-model="filterModel.value" :placeholder="rowCapabilityByKey.get(column.key)?.dataType === 'NUMBER' ? 'กรอกตัวเลข' : 'กรอกคำค้นหา'" /></div></template></Column><template #empty><div class="py-8 text-center text-muted-color">{{ loadingRows ? 'กำลังโหลดข้อมูล' : 'ไม่พบข้อมูลที่ตรงกับตัวกรอง' }} <Button v-if="rowHasFilters" label="ล้างตัวกรอง" text size="small" @click="clearRowFilter" /></div></template></DataTable></div>
+            <div class="md:hidden grid gap-3 mt-4" aria-label="รายละเอียดรายงานแบบมือถือ"><article v-for="row in rows" :key="String(row.__rowKey)" class="mobile-row"><div v-for="column in mobileColumns(row)" :key="column.key" class="flex items-start justify-between gap-4"><span class="text-xs text-muted-color safe-wrap">{{ column.label }}</span><Button v-if="column.key === 'doc_no' && row.bill_lines" :label="String(row.doc_no)" text size="small" @click="selectedBill = row" /><strong v-else class="text-sm safe-wrap" :class="column.dataType === 'NUMBER' ? 'text-right metric-value' : 'text-left'">{{ formatReportCell(row[column.key], column) }}</strong></div><Button v-if="displayedColumns.length > mobileSummaryColumns.length" :label="expandedMobileRows.has(String(row.__rowKey)) ? 'แสดงน้อยลง' : 'ดูรายละเอียดเพิ่ม'" :icon="expandedMobileRows.has(String(row.__rowKey)) ? 'pi pi-angle-up' : 'pi pi-angle-down'" text size="small" class="justify-self-start" @click="toggleMobileRow(row)" /></article><div v-if="!loadingRows && !rows.length" class="py-8 text-center text-muted-color">ไม่พบข้อมูลที่ตรงกับตัวกรอง</div></div>
             <div class="md:hidden mt-3"><SakaiTableHeader v-model:global-search="rowGlobalSearch" :loading="loadingRows" :has-filters="rowHasFilters" mobile-filters @clear="clearRowFilter" @open-mobile-filters="openMobileRowFilters" /><Paginator :first="rowPage * rowPageSize" :rows="rowPageSize" :total-records="rowTotal" :rows-per-page-options="[25, 50, 100]" template="RowsPerPageDropdown PrevPageLink CurrentPageReport NextPageLink" current-page-report-template="หน้า {currentPage} จาก {totalPages} · ทั้งหมด {totalRecords} รายการ" @page="changeRowsPage" /></div>
           </div>
         </template>
       </TabPanel>
     </TabPanels>
   </Tabs>
+  <SalesBillDialog v-if="selectedBill" :row="selectedBill" @close="selectedBill = undefined" />
   <Dialog :visible="mobileRowFiltersOpen" modal header="กรองข้อมูลรายละเอียด" class="responsive-dialog" :style="{ width: '34rem' }" @update:visible="(value) => { if (!value) closeMobileRowFilters(); }">
     <div class="grid gap-4">
       <div v-for="column in filterableDisplayedColumns" :key="column.key" class="grid gap-2">

@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import AppPageHeader from '@/components/AppPageHeader.vue';
 import ExecutiveChart from '@/components/dashboard/ExecutiveChart.vue';
+import ReportDonut from '@/components/dashboard/ReportDonut.vue';
 import { ApiError, viewerApi, type DeliveryContext, type DeliveryContextReport, type ReportKey } from '@/api';
 import { useViewerSession } from '@/stores/viewer';
 import { comparisonPeriodText, formatDashboardValue, formatPeriodRange } from '@/utils/dashboard';
@@ -71,6 +72,12 @@ watch([tenantId, deliveryId, reportKey], load);
     </section>
 
     <Message v-if="item.snapshotStatus === 'DETAIL_EXPIRED'" severity="info" :closable="false" class="mb-4">ภาพรวมยังพร้อมใช้งาน แต่ข้อมูลแถวรายละเอียดหมดอายุแล้ว ระบบจะไม่ดึงข้อมูลจาก SML ใหม่อัตโนมัติ</Message>
+    <Message v-if="reportKey === 'sales_bill_discount' || reportKey === 'sales_item_loss'" severity="info" :closable="false" class="mb-4">
+      <div class="flex flex-wrap items-center gap-3">
+        <span>รอบส่ง LINE เก็บเฉพาะยอดสรุป ดูรายการและเปิดบิลได้จากรายงานใน Dashboard ร้าน</span>
+        <RouterLink :to="{ name: 'viewer-report', params: { tenantId, reportKey } }">เปิดรายงานใน Dashboard</RouterLink>
+      </div>
+    </Message>
     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-5">
       <article v-for="metric in dashboard.kpis" :key="metric.key" class="card delivery-kpi">
         <span class="text-sm text-muted-color">{{ metric.label }}</span>
@@ -80,6 +87,7 @@ watch([tenantId, deliveryId, reportKey], load);
     </div>
     <div class="grid grid-cols-1 2xl:grid-cols-2 gap-5">
       <article v-for="visualization in dashboard.visualizations" :key="visualization.key" class="card delivery-chart"><h2>{{ visualization.title }}</h2><ExecutiveChart :visualization="visualization" /></article>
+      <ReportDonut :report-key="dashboard.reportKey" :visualizations="dashboard.visualizations" />
     </div>
   </template>
   <Message v-else-if="item" severity="warn" :closable="false">Snapshot สรุปของรายงานนี้หมดอายุแล้ว ระบบเก็บประวัติว่ารายงานนี้เคยถูกส่ง แต่จะไม่ดึง SQL ใหม่โดยอัตโนมัติ</Message>

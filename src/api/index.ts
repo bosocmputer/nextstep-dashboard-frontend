@@ -1,6 +1,6 @@
 import { apiRequest, newIdempotencyKey, queryString } from './client';
 import type {
-  AdminReportCatalog, AdminSession, AuditPage, CreateReportRunInput, DataPage, DeliveryPage, Recipient, RecipientPage, ReportDefinition,
+  AdminReportCatalog, AdminTenantReportInput, AdminTenantReportPlan, AdminTenantReportResult, AdminSession, AuditPage, CreateReportRunInput, DataPage, DeliveryPage, Recipient, RecipientPage, ReportDefinition,
   FlexPreview, FlexPreviewInput, LineQuotaStatus, NotificationExecution, ReportKey, ReportRowPage, ReportRowQueryInput, ReportRowQueryPage, ReportRun, ReportRunDetail, ReportRunPage, Schedule, ScheduleInput, SchedulePage, SchedulePatch,
   SMLConnectionInput, SMLConnectionStatus, SMLConnectionTestResult, Tenant, TenantInput, TenantPage, TenantPatch,
   DashboardRefresh, DashboardRefreshInput, DashboardRefreshResult, ExecutiveOverview, ReportDashboard, ViewerMe, ViewerTenant,
@@ -19,6 +19,12 @@ export const adminApi = {
   logout: () => apiRequest<void>(`${api}/auth/admin/logout`, { method: 'POST', scope: 'admin' }),
   rotatePassword: (currentPassword: string, newPassword: string) => apiRequest<AdminSession>(`${api}/auth/admin/password`, { method: 'PUT', scope: 'admin', body: { currentPassword, newPassword } }),
   reports: (signal?: AbortSignal) => apiRequest<AdminReportCatalog>(`${api}/admin/reports`, { signal }),
+  inspectTenantReport: (tenantId: string, reportKey: ReportKey, input: AdminTenantReportInput, signal?: AbortSignal) =>
+    apiRequest<AdminTenantReportPlan>(`${api}/admin/tenants/${tenantId}/reports/${reportKey}/query-plan`, { method: 'POST', scope: 'admin', body: input, signal }),
+  runTenantReport: (tenantId: string, reportKey: ReportKey, input: AdminTenantReportInput, idempotencyKey: string) =>
+    apiRequest<ReportRun>(`${api}/admin/tenants/${tenantId}/reports/${reportKey}/runs`, { method: 'POST', scope: 'admin', body: input, idempotencyKey }),
+  tenantReportResult: (tenantId: string, reportKey: ReportKey, runId: string, signal?: AbortSignal) =>
+    apiRequest<AdminTenantReportResult>(`${api}/admin/tenants/${tenantId}/reports/${reportKey}/runs/${runId}`, { signal }),
   listTenants: (filters: { cursor?: string; pageSize?: number; status?: string; search?: string } = {}, signal?: AbortSignal) => apiRequest<TenantPage>(`${api}/admin/tenants${queryString(filters)}`, { signal }),
   queryTenants: (input: TenantsTableQueryInput, signal?: AbortSignal) => apiRequest<TenantsTableQueryResult>(`${api}/admin/tenants/query`, { method: 'POST', scope: 'admin', body: input, signal }),
   createTenant: (input: TenantInput, idempotencyKey = newIdempotencyKey('tenant')) => apiRequest<Tenant>(`${api}/admin/tenants`, { method: 'POST', scope: 'admin', idempotencyKey, body: input }),

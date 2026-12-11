@@ -1,6 +1,6 @@
 ---
 status: current
-last_verified: 2026-09-20
+last_verified: 2026-12-11
 source_of_truth: [src/router/index.ts, src/utils/viewerRouting.ts, src/views/viewer/ViewerShell.vue, src/views/admin/ScheduleEditor.vue, src/views/admin/TenantDetail.vue, src/views/admin/ReportRuns.vue, src/views/admin/OperationalIncidents.vue, src/views/admin/OperationalIncidentDetail.vue, src/components/operations/IncidentDiagnosisPanel.vue, src/utils/incidentDiagnosis.ts, src/composables/useServerTable.ts, src/utils/adminTableFilters.ts]
 tags: [frontend, viewer, admin, routing]
 ---
@@ -103,9 +103,13 @@ credentials, request references, response hashes, and raw payloads.
 
 Permission and schedule selection are different concepts:
 
+- Tenant detail's Reports tab shows the full Admin catalog and previews the query plan for the selected report, projection, and Thai date range. Dev users use an authorized Admin session. Runs are queued for that tenant and cannot trigger LINE. Detail runs show a bounded preview and results are excluded from viewer snapshots.
+- The bill-discount and below-cost sales reports appear unselected by default. Viewer detail rows can open a sales bill from the same report snapshot. Scheduled LINE deliveries retain their summary-only scope.
 - Permission = reports a recipient may open in the tenant dashboard.
 - Schedule report set = reports included in one LINE occurrence.
 - Every selected recipient must have permission for every report selected by an active schedule.
+- The non-negative stock report appears in both Admin report pickers for every tenant. It starts unselected in existing recipient permissions and schedules unless explicitly configured. Grant access from the recipient permissions list before adding it to a LINE schedule for that recipient.
+- The schedule editor shows dates and times for the next Bangkok occurrence under every period option. The business-day option separates the daily cutoff from the send time. The preview shows the last closed interval, including the start and excluding the cutoff. Reports that use date or current snapshots keep their own time basis.
 
 ## Admin Table Navigation
 

@@ -133,6 +133,64 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/tenants/{tenantId}/reports/{reportKey}/query-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenantId: string;
+                reportKey: components["schemas"]["ReportKey"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["inspectAdminTenantReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenants/{tenantId}/reports/{reportKey}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenantId: string;
+                reportKey: components["schemas"]["ReportKey"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createAdminTenantReportRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenants/{tenantId}/reports/{reportKey}/runs/{runId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenantId: string;
+                reportKey: components["schemas"]["ReportKey"];
+                runId: string;
+            };
+            cookie?: never;
+        };
+        get: operations["getAdminTenantReportRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/reports": {
         parameters: {
             query?: never;
@@ -1163,7 +1221,7 @@ export interface components {
                 tenantId?: string;
                 statuses?: components["schemas"]["ReportRunStatus"][];
                 reportKeys?: components["schemas"]["ReportKey"][];
-                sources?: ("DASHBOARD" | "SCHEDULE" | "BACKGROUND")[];
+                sources?: ("DASHBOARD" | "SCHEDULE" | "BACKGROUND" | "ADMIN")[];
                 /** Format: date */
                 dateFrom?: string;
                 /** Format: date */
@@ -1283,6 +1341,8 @@ export interface components {
             smlReadiness?: "UNCONFIGURED" | "UNTESTED" | "READY" | "FAILED";
             /** Format: date-time */
             nextScheduleAt?: string | null;
+            /** @description Tenant activation state for the non-negative stock report. Defaults to false and is set by the first explicit recipient grant. */
+            stockNonnegativeEnabled?: boolean;
             /**
              * Format: uri
              * @description Canonical Dashboard link generated from configured PUBLIC_BASE_URL; opening it never grants access.
@@ -1312,6 +1372,8 @@ export interface components {
             accessEndsAt?: string;
         };
         TenantPatch: {
+            /** @description Legacy activation override for the non-negative stock report. Disabling requires removing recipient grants and LINE schedule selections. */
+            stockNonnegativeEnabled?: boolean;
             name?: string;
             /** @enum {string} */
             timezone?: "Asia/Bangkok";
@@ -1475,8 +1537,29 @@ export interface components {
             totalPages: number;
             hasMore: boolean;
         };
+        AdminTenantReportInput: {
+            /** @enum {string} */
+            projection: "SUMMARY" | "DETAIL";
+            /** Format: date */
+            dateFrom?: string;
+            /** Format: date */
+            dateTo?: string;
+        };
+        AdminTenantReportPlan: {
+            period: components["schemas"]["ReportPeriod"];
+            steps: {
+                name: string;
+                sql: string;
+            }[];
+        };
+        AdminTenantReportResult: {
+            run: components["schemas"]["ReportRun"];
+            rows?: {
+                [key: string]: string;
+            }[];
+        };
         /** @enum {string} */
-        ReportKey: "sales_goods_services" | "purchase_goods_payables" | "gross_profit_by_product" | "gross_profit_by_ar_customer" | "stock_balance" | "stock_reorder" | "ar_customer_movement" | "ar_debt_receipt" | "cash_bank_receipts" | "cash_bank_payments";
+        ReportKey: "sales_goods_services" | "sales_bill_discount" | "sales_item_loss" | "purchase_goods_payables" | "gross_profit_by_product" | "gross_profit_by_ar_customer" | "stock_balance" | "stock_balance_nonnegative" | "stock_reorder" | "ar_customer_movement" | "ar_debt_receipt" | "cash_bank_receipts" | "cash_bank_payments";
         ReportDefinition: {
             reportKey: components["schemas"]["ReportKey"];
             version: string;
@@ -1505,7 +1588,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        PeriodPreset: "YESTERDAY" | "TODAY_TO_NOW" | "MONTH_TO_DATE" | "AS_OF_RUN";
+        PeriodPreset: "YESTERDAY" | "TODAY_TO_NOW" | "MONTH_TO_DATE" | "AS_OF_RUN" | "BUSINESS_DAY";
         /** @enum {string} */
         ScheduleStatus: "DRAFT" | "ACTIVE" | "PAUSED" | "EXPIRED" | "ARCHIVED";
         ScheduleInput: {
@@ -1515,6 +1598,8 @@ export interface components {
             /** @enum {string} */
             timezone: "Asia/Bangkok";
             periodPreset: components["schemas"]["PeriodPreset"];
+            /** @description Thai local cutoff required for the business day preset. */
+            businessDayCutoff?: string;
             reportKeys: components["schemas"]["ReportKey"][];
             recipientIds: string[];
         };
@@ -1525,6 +1610,8 @@ export interface components {
             /** @enum {string} */
             timezone: "Asia/Bangkok";
             periodPreset: components["schemas"]["PeriodPreset"];
+            /** @description Thai local cutoff required for the business day preset. */
+            businessDayCutoff?: string;
             reportKeys: components["schemas"]["ReportKey"][];
             recipientIds: string[];
             version: number;
@@ -1551,6 +1638,8 @@ export interface components {
         };
         FlexPreviewInput: {
             periodPreset: components["schemas"]["PeriodPreset"];
+            /** @description Thai local cutoff required for the business day preset. */
+            businessDayCutoff?: string;
             reportKeys: components["schemas"]["ReportKey"][];
             daysOfWeek?: number[];
             localTime?: string;
@@ -1762,7 +1851,7 @@ export interface components {
             reportKey: components["schemas"]["ReportKey"];
             status: components["schemas"]["ReportRunStatus"];
             /** @enum {string} */
-            source: "DASHBOARD" | "SCHEDULE" | "BACKGROUND";
+            source: "DASHBOARD" | "SCHEDULE" | "BACKGROUND" | "ADMIN";
             /**
              * @description Operational lease health for Admin monitoring.
              * @enum {string}
@@ -1779,6 +1868,10 @@ export interface components {
             dateFrom?: string | null;
             /** Format: date */
             dateTo?: string | null;
+            /** Format: date-time */
+            windowStart?: string;
+            /** Format: date-time */
+            windowEnd?: string;
             rowCount: number;
             isTruncated: boolean;
             summary?: {
@@ -1870,11 +1963,21 @@ export interface components {
         };
         ReportPeriod: {
             /** @enum {string} */
-            preset: "YESTERDAY" | "TODAY_TO_NOW" | "MONTH_TO_DATE" | "AS_OF_RUN" | "CUSTOM";
+            preset: "YESTERDAY" | "TODAY_TO_NOW" | "MONTH_TO_DATE" | "AS_OF_RUN" | "CUSTOM" | "BUSINESS_DAY";
             /** Format: date */
             dateFrom: string;
             /** Format: date */
             dateTo: string;
+            /**
+             * Format: date-time
+             * @description Inclusive start of the business day in Thai local time.
+             */
+            windowStart?: string;
+            /**
+             * Format: date-time
+             * @description Exclusive cutoff of the business day in Thai local time.
+             */
+            windowEnd?: string;
         };
         /** @enum {string} */
         MetricUnit: "THB" | "COUNT" | "PERCENT" | "QUANTITY" | "RATIO";
@@ -2508,6 +2611,7 @@ export interface components {
         TenantID: string;
         RecipientID: string;
         ScheduleID: string;
+        AdminCSRF: string;
         RunID: string;
         ReportKey: components["schemas"]["ReportKey"];
         Cursor: string;
@@ -2741,6 +2845,89 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationFailed"];
+        };
+    };
+    inspectAdminTenantReport: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-CSRF-Token": components["parameters"]["AdminCSRF"];
+            };
+            path: {
+                tenantId: string;
+                reportKey: components["schemas"]["ReportKey"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminTenantReportInput"];
+            };
+        };
+        responses: {
+            /** @description Resolved report period and SQL for the current query plan */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminTenantReportPlan"];
+                };
+            };
+        };
+    };
+    createAdminTenantReportRun: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-CSRF-Token": components["parameters"]["AdminCSRF"];
+                "Idempotency-Key": string;
+            };
+            path: {
+                tenantId: string;
+                reportKey: components["schemas"]["ReportKey"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminTenantReportInput"];
+            };
+        };
+        responses: {
+            /** @description Report queued without LINE delivery */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportRun"];
+                };
+            };
+        };
+    };
+    getAdminTenantReportRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenantId: string;
+                reportKey: components["schemas"]["ReportKey"];
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Progress and up to 10 detail rows for an Admin-initiated run */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminTenantReportResult"];
+                };
+            };
         };
     };
     listAdminReports: {
@@ -3568,7 +3755,7 @@ export interface operations {
                 tenantId?: string;
                 status?: components["schemas"]["ReportRunStatus"];
                 reportKey?: components["schemas"]["ReportKey"];
-                source?: "DASHBOARD" | "SCHEDULE" | "BACKGROUND";
+                source?: "DASHBOARD" | "SCHEDULE" | "BACKGROUND" | "ADMIN";
                 /** @description Start date in Asia/Bangkok. */
                 dateFrom?: string;
                 /** @description Inclusive end date in Asia/Bangkok. */

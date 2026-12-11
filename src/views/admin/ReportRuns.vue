@@ -15,7 +15,8 @@ const statuses = ['QUEUED', 'CLAIMED', 'RUNNING', 'SUCCEEDED', 'FAILED', 'CANCEL
 const sources = [
   { value: 'SCHEDULE', label: 'ตารางส่ง LINE' },
   { value: 'DASHBOARD', label: 'ผู้ใช้ Dashboard' },
-  { value: 'BACKGROUND', label: 'อัปเดตเบื้องหลัง' }
+  { value: 'BACKGROUND', label: 'อัปเดตเบื้องหลัง' },
+  { value: 'ADMIN', label: 'รันจากหน้ารายงานร้าน' }
 ];
 const selected = ref<ReportRun>();
 const detail = ref<ReportRunDetail>();
@@ -28,7 +29,7 @@ const protocolEvidence = computed(() => detail.value?.failureSummary?.protocolEv
 let detailController: AbortController | undefined;
 let detailGeneration = 0;
 
-type RunFilters = { tenantId?: string; statuses: ReportRun['status'][]; reportKeys: ReportKey[]; sources: Array<'DASHBOARD' | 'SCHEDULE' | 'BACKGROUND'>; dateFrom?: string; dateTo?: string };
+type RunFilters = { tenantId?: string; statuses: ReportRun['status'][]; reportKeys: ReportKey[]; sources: Array<'DASHBOARD' | 'SCHEDULE' | 'BACKGROUND' | 'ADMIN'>; dateFrom?: string; dateTo?: string };
 const primeFilters = ref({
   tenantName: { value: null as string | null, matchMode: 'equals' },
   reportKey: { value: null as ReportKey[] | null, matchMode: 'in' },

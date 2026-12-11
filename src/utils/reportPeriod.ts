@@ -19,10 +19,13 @@ export type PeriodValidation = {
 const storagePrefix = 'nextstep.viewer.period.v1:';
 const reportPeriodModes: Record<ReportKey, ReportPeriodMode> = {
   sales_goods_services: 'DATE_RANGE',
+  sales_bill_discount: 'DATE_RANGE',
+  sales_item_loss: 'DATE_RANGE',
   purchase_goods_payables: 'DATE_RANGE',
   gross_profit_by_product: 'DATE_RANGE',
   gross_profit_by_ar_customer: 'DATE_RANGE',
   stock_balance: 'AS_OF_DATE',
+  stock_balance_nonnegative: 'AS_OF_DATE',
   stock_reorder: 'CURRENT_ONLY',
   ar_customer_movement: 'AS_OF_DATE',
   ar_debt_receipt: 'DATE_RANGE',

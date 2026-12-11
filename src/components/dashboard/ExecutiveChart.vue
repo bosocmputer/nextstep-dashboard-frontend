@@ -5,6 +5,7 @@ import MobileExecutiveChart from './MobileExecutiveChart.vue';
 import type { DashboardVisualization } from '@/api';
 import { chartTypeFor, formatDashboardValue } from '@/utils/dashboard';
 import { buildChartPresentation, chartDateLabel, truncateChartLabel } from '@/utils/chartPresentation';
+import { chartColors, darkChartColors } from '@/utils/reportDonut';
 
 const props = defineProps<{ visualization: DashboardVisualization; compact?: boolean }>();
 const { layoutConfig, isDarkTheme } = useLayout();
@@ -38,7 +39,13 @@ const chartHeight = computed(() => {
   return `${Math.max(minimum, model.value.labels.length * 32 + 72)}px`;
 });
 
-const paletteProperties = ['--p-primary-500', '--p-sky-500', '--p-orange-500', '--p-violet-500', '--p-teal-500'];
+const trendColorOffsets: Record<string, number> = {
+  sales_trend: 0,
+  purchase_trend: 2,
+  debt_receipt_trend: 4,
+  cash_receipt_trend: 6,
+  cash_payment_trend: 8
+};
 
 function toneColor(documentStyle: CSSStyleDeclaration): string {
   if (model.value.tone === 'danger') return documentStyle.getPropertyValue('--p-red-500').trim();
@@ -53,7 +60,6 @@ function numericTick(value: string | number): string {
 
 function setChartOptions() {
   const documentStyle = getComputedStyle(document.documentElement);
-  const colors = paletteProperties.map((property) => documentStyle.getPropertyValue(property).trim());
   const semanticColor = toneColor(documentStyle);
   const textColor = documentStyle.getPropertyValue('--text-color').trim();
   const textColorSecondary = documentStyle.getPropertyValue('--text-color-secondary').trim();
@@ -66,15 +72,21 @@ function setChartOptions() {
     ? trendLabels.map((label) => chartDateLabel(label, false))
     : model.value.labels;
 
+  const colors = isDarkTheme.value ? darkChartColors : chartColors;
+  const offset = trendColorOffsets[props.visualization.key] ?? 0;
+  const seriesColor = (index: number) => props.visualization.intent === 'TREND' || model.value.series.length > 1
+    ? colors[(offset + index) % colors.length]
+    : semanticColor;
   chartData.value = {
     labels,
     datasets: model.value.series.map((series, index) => ({
       label: series.label,
       data: series.values,
       pointLabels: series.pointLabels,
-      backgroundColor: model.value.series.length === 1 ? semanticColor : colors[index % colors.length],
-      borderColor: model.value.series.length === 1 ? semanticColor : colors[index % colors.length],
+      backgroundColor: seriesColor(index),
+      borderColor: seriesColor(index),
       borderWidth: type.value === 'line' ? 2 : 0,
+      borderDash: type.value === 'line' && series.key === 'previous' ? [6, 4] : undefined,
       borderRadius: type.value === 'bar' ? 5 : 0,
       fill: false,
       tension: 0.3,

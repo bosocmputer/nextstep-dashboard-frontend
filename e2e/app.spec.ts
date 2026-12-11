@@ -139,7 +139,9 @@ const visualizationsByReport: Record<string, ReturnType<typeof trendVisualizatio
   cash_bank_payments: [trendVisualization('cash_payment_trend', 'แนวโน้มจ่ายเงิน'), compositionVisualization('cash_payment_methods', 'ช่องทางการชำระ')]
 };
 
-if (Object.values(visualizationsByReport).flat().length !== 19) throw new Error('The executive chart fixture must cover all 19 visualizations.');
+visualizationsByReport.stock_balance_nonnegative = visualizationsByReport.stock_balance!;
+
+if (Object.values(visualizationsByReport).flat().length !== 21) throw new Error('The executive chart fixture must cover all 21 visualizations.');
 
 function dashboardForReport(reportKey: string) {
   return { ...salesDashboard(), reportKey, visualizations: visualizationsByReport[reportKey] ?? [] };
@@ -623,6 +625,30 @@ test('admin manages recipient permissions on a full searchable page with optimis
   expect(permissionBody).toEqual({ reportKeys: ['sales_goods_services', 'stock_balance'], version: 3 });
 });
 
+test('admin can select ungranted non-negative stock directly from the recipient report list', async ({ page }) => {
+  const recipientId = '33333333-3333-4333-8333-333333333333';
+  const label = 'รายงานสต็อกคงเหลือ (ไม่รวมมูลค่าติดลบ)';
+  const tenant = { id: tenantId, slug: 'shop-sample', name: 'ร้านตัวอย่าง', timezone: 'Asia/Bangkok', status: 'ACTIVE', accessEndsAt: '2099-07-10T00:00:00Z', version: 1, stockNonnegativeEnabled: false };
+  await page.route(`**${api}/auth/admin/session`, (route) => route.fulfill(json({ username: 'superadmin', expiresAt: '2099-07-11T00:00:00Z', mustRotateBootstrapPassword: false })));
+  await page.route(`**${api}/admin/reports`, (route) => route.fulfill(json({
+    ...adminReportCatalog, data: [...adminReportCatalog.data, { ...adminReportCatalog.data[4], reportKey: 'stock_balance_nonnegative', label }]
+  })));
+  await page.route(`**${api}/admin/tenants/${tenantId}`, (route) => route.fulfill(json(tenant)));
+  await page.route(`**${api}/admin/tenants/${tenantId}/recipients/${recipientId}`, (route) => route.fulfill(json({
+    id: recipientId, status: 'ACTIVE', displayName: 'เจ้าของร้าน', reportKeys: [], permissionsVersion: 1, createdAt: '2026-07-01T00:00:00Z'
+  })));
+
+  const settings = `/admin/tenants/${tenantId}`;
+  const permissions = `${settings}/recipients/${recipientId}/permissions`;
+  await page.goto(permissions);
+  await expect(page.getByRole('heading', { name: 'กำหนดสิทธิ์รายงาน' })).toBeVisible();
+  const choice = page.getByRole('checkbox', { name: `เลือก ${label}`, exact: true });
+  await expect(choice).toBeVisible();
+  await expect(choice).not.toBeChecked();
+  await choice.check();
+  await expect(page.getByText('เพิ่ม 1 · นำออก 0')).toBeVisible();
+});
+
 for (const reportCount of [150, 500]) {
   test(`report picker keeps filtered selections with a ${reportCount}-report catalog`, async ({ page }) => {
     const recipientId = '33333333-3333-4333-8333-333333333333';
@@ -827,6 +853,7 @@ test('LINE mobile overview renders readable responsive charts with full table da
     ['sales_goods_services', 'รายงานขายสินค้าและบริการ'],
     ['gross_profit_by_product', 'กำไรขั้นต้นตามสินค้า'],
     ['stock_balance', 'รายงานสต็อกคงเหลือ'],
+    ['stock_balance_nonnegative', 'รายงานสต็อกคงเหลือ (ไม่รวมมูลค่าติดลบ)'],
     ['cash_bank_receipts', 'รายงานรับเงิน']
   ] as const;
   await page.setViewportSize({ width: 390, height: 844 });
@@ -1133,7 +1160,7 @@ test('admin edits a schedule on a full page and previews the exact single Flex c
   expect(consoleErrors).toEqual([]);
 });
 
-test('viewer opens all ten report routes with the shared executive layout', async ({ page }) => {
+test('viewer opens every report route and renders a donut with the shared executive layout', async ({ page }) => {
   let createRunRequests = 0;
   let revalidationRequests = 0;
   const reports = [
@@ -1142,6 +1169,7 @@ test('viewer opens all ten report routes with the shared executive layout', asyn
     ['gross_profit_by_product', 'กำไรขั้นต้นตามสินค้า'],
     ['gross_profit_by_ar_customer', 'กำไรขั้นต้นตามลูกหนี้'],
     ['stock_balance', 'รายงานสต็อกคงเหลือ'],
+    ['stock_balance_nonnegative', 'รายงานสต็อกคงเหลือ (ไม่รวมมูลค่าติดลบ)'],
     ['stock_reorder', 'รายงานสินค้าถึงจุดสั่งซื้อ'],
     ['ar_customer_movement', 'รายงานความเคลื่อนไหวลูกหนี้'],
     ['ar_debt_receipt', 'รายงานรับชำระหนี้'],
@@ -1178,6 +1206,8 @@ test('viewer opens all ten report routes with the shared executive layout', asyn
       if (width === 390) await expect(page.getByTestId('mobile-topbar-context')).toContainText(label);
       await expect(page.getByRole('heading', { name: label })).toBeVisible();
       await expect(page.getByRole('tab', { name: 'ภาพรวมและกราฟ' })).toBeVisible();
+      await expect(page.locator('.report-donut canvas')).toBeVisible();
+      await expect(page.locator('.report-donut ul')).toBeVisible();
       await expect(page.getByText('เทียบกับ 8 ก.ค. 2569')).toBeVisible();
       if (width === 390) await expect(page.getByRole('button', { name: reportKey === 'stock_reorder' ? 'รีเฟรช' : 'เปลี่ยนช่วง' })).toBeVisible();
       else await expect(page.getByRole('button', { name: /ดูช่วงนี้|ดูสถานะล่าสุด/ })).toBeVisible();

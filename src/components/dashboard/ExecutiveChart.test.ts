@@ -160,6 +160,28 @@ describe('ExecutiveChart responsive presentation', () => {
     expect(options.interaction).toEqual({ mode: 'index', axis: 'x', intersect: false });
   });
 
+  it('distinguishes report lines by hue and comparison lines by stroke pattern', async () => {
+    installResizeObserver(768);
+    const chart = trend();
+    chart.categories = Array.from({ length: 8 }, (_, index) => String(index));
+    chart.series = chart.series.map(({ key, label, values }) => ({
+      key, label, values: Array.from({ length: 8 }, (_, index) => values[index % values.length]!)
+    }));
+    const wrapper = mount(ExecutiveChart, { props: { visualization: chart }, global: { stubs: { Chart: chartStub } } });
+    await wrapper.vm.$nextTick();
+
+    const datasets = () => (wrapper.getComponent({ name: 'Chart' }).props('data') as {
+      datasets: Array<{ borderColor: string; borderDash?: number[] }>
+    }).datasets;
+    const [current, previous] = datasets();
+    expect(current?.borderColor).not.toBe(previous?.borderColor);
+    expect(current?.borderDash).toBeUndefined();
+    expect(previous?.borderDash).toEqual([6, 4]);
+
+    await wrapper.setProps({ visualization: { ...chart, key: 'purchase_trend' } });
+    expect(datasets()[0]?.borderColor).not.toBe(current?.borderColor);
+  });
+
   it('shows exact composition percentages without mounting canvas in a narrow card', async () => {
     installResizeObserver(390);
     const wrapper = mount(ExecutiveChart, { props: { visualization: composition() }, global: { stubs: { Chart: chartStub } } });
