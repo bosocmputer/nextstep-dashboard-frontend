@@ -13,6 +13,8 @@ export const darkChartColors = [
 
 const donutSources: Record<ReportKey, string> = {
   sales_goods_services: 'top_products',
+  sales_bill_discount: 'bill_discount_amount_trend',
+  sales_item_loss: 'loss_amount_trend',
   purchase_goods_payables: 'top_suppliers',
   gross_profit_by_product: 'top_profit_products',
   gross_profit_by_ar_customer: 'top_profit_customers',
@@ -49,7 +51,7 @@ export function buildReportDonut(reportKey: ReportKey, visualizations: Dashboard
     unit: reorder ? 'COUNT' : source.unit,
     note: reorder ? 'นับจำนวนสินค้าจากรายการจัดอันดับที่แสดง'
       : source.intent === 'RANKING' || movement ? 'คำนวณจากค่าบวกของรายการจัดอันดับที่แสดง'
-        : 'คำนวณจากช่องทางที่มียอดเป็นค่าบวก',
+        : source.intent === 'TREND' ? 'สัดส่วนยอดตามช่วงวันที่ที่แสดง' : 'คำนวณจากช่องทางที่มียอดเป็นค่าบวก',
     slices: []
   };
   if (status !== 'READY') return model;

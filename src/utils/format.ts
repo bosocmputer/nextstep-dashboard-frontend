@@ -68,6 +68,12 @@ export function formatDateOnly(value: Date): string {
 }
 
 const metricLabels: Record<string, string> = {
+  bill_discount_amount: 'ส่วนลดท้ายบิล',
+  bill_total_amount: 'ยอดสุทธิ',
+  sales_amount_ex_vat: 'ยอดขายก่อน VAT',
+  cost_amount: 'ต้นทุนขาย',
+  loss_amount: 'ยอดขาดทุน',
+  discount_word: 'ข้อความส่วนลด',
   doc_date: 'วันที่เอกสาร',
   doc_no: 'เลขที่เอกสาร',
   doc_time: 'เวลาเอกสาร',
