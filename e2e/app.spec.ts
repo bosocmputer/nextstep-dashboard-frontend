@@ -625,7 +625,7 @@ test('admin manages recipient permissions on a full searchable page with optimis
   expect(permissionBody).toEqual({ reportKeys: ['sales_goods_services', 'stock_balance'], version: 3 });
 });
 
-test('admin opts a tenant into non-negative stock before selecting a recipient', async ({ page }) => {
+test('admin can select ungranted non-negative stock directly from the recipient report list', async ({ page }) => {
   const recipientId = '33333333-3333-4333-8333-333333333333';
   const label = 'รายงานสต็อกคงเหลือ (ไม่รวมมูลค่าติดลบ)';
   const tenant = { id: tenantId, slug: 'shop-sample', name: 'ร้านตัวอย่าง', timezone: 'Asia/Bangkok', status: 'ACTIVE', accessEndsAt: '2099-07-10T00:00:00Z', version: 1, stockNonnegativeEnabled: false };
@@ -633,13 +633,7 @@ test('admin opts a tenant into non-negative stock before selecting a recipient',
   await page.route(`**${api}/admin/reports`, (route) => route.fulfill(json({
     ...adminReportCatalog, data: [...adminReportCatalog.data, { ...adminReportCatalog.data[4], reportKey: 'stock_balance_nonnegative', label }]
   })));
-  await page.route(`**${api}/admin/tenants/${tenantId}`, (route) => {
-    if (route.request().method() === 'PATCH') Object.assign(tenant, route.request().postDataJSON(), { version: 2 });
-    return route.fulfill(json(tenant));
-  });
-  await page.route(`**${api}/admin/tenants/${tenantId}/sml-connection`, (route) => route.fulfill(json({ error: { code: 'NOT_FOUND' } }, 404)));
-  await page.route(`**${api}/admin/tenants/${tenantId}/recipients/query`, (route) => route.fulfill(json(tableResult([]))));
-  await page.route(`**${api}/admin/tenants/${tenantId}/schedules/query`, (route) => route.fulfill(json(tableResult([]))));
+  await page.route(`**${api}/admin/tenants/${tenantId}`, (route) => route.fulfill(json(tenant)));
   await page.route(`**${api}/admin/tenants/${tenantId}/recipients/${recipientId}`, (route) => route.fulfill(json({
     id: recipientId, status: 'ACTIVE', displayName: 'เจ้าของร้าน', reportKeys: [], permissionsVersion: 1, createdAt: '2026-07-01T00:00:00Z'
   })));
@@ -648,20 +642,11 @@ test('admin opts a tenant into non-negative stock before selecting a recipient',
   const permissions = `${settings}/recipients/${recipientId}/permissions`;
   await page.goto(permissions);
   await expect(page.getByRole('heading', { name: 'กำหนดสิทธิ์รายงาน' })).toBeVisible();
-  await expect(page.getByRole('checkbox', { name: `เลือก ${label}`, exact: true })).toHaveCount(0);
-  await page.goto(settings);
-  const toggle = page.getByRole('checkbox', { name: `เปิด${label}` });
-  await expect(toggle).toBeVisible();
-  await expect(toggle).not.toBeChecked();
-  await toggle.check();
-  await page.getByRole('button', { name: 'บันทึกข้อมูลร้าน' }).click();
-  await expect(page.getByText('บันทึกร้านค้าแล้ว')).toBeVisible();
-  expect(tenant.stockNonnegativeEnabled).toBe(true);
-
-  await page.goto(permissions);
   const choice = page.getByRole('checkbox', { name: `เลือก ${label}`, exact: true });
   await expect(choice).toBeVisible();
   await expect(choice).not.toBeChecked();
+  await choice.check();
+  await expect(page.getByText('เพิ่ม 1 · นำออก 0')).toBeVisible();
 });
 
 for (const reportCount of [150, 500]) {
