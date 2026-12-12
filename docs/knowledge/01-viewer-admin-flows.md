@@ -103,7 +103,7 @@ credentials, request references, response hashes, and raw payloads.
 
 Permission and schedule selection are different concepts:
 
-- Tenant detail's Reports tab shows the full Admin catalog and previews the query plan for the selected report, projection, and Thai date range. Dev users use an authorized Admin session. Runs are queued for that tenant and cannot trigger LINE. Detail runs show a bounded preview and results are excluded from viewer snapshots.
+- Tenant detail's Reports tab groups the full Admin catalog by category in catalog order. Users choose totals or sample details and can inspect and run the same query plan for the selected report and Thai date range, with at most 10 rows returned per SQL statement. Dev users use an authorized Admin session. Runs are queued for that tenant and cannot trigger LINE. Detail runs show a bounded preview and results are excluded from viewer snapshots.
 - The bill-discount and below-cost sales reports appear unselected by default. Viewer detail rows can open a sales bill from the same report snapshot. Scheduled LINE deliveries retain their summary-only scope.
 - Permission = reports a recipient may open in the tenant dashboard.
 - Schedule report set = reports included in one LINE occurrence.

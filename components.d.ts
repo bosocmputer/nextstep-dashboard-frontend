@@ -50,6 +50,7 @@ declare module 'vue' {
     SakaiTableHeader: typeof import('./src/components/table/SakaiTableHeader.vue')['default']
     SalesBillDialog: typeof import('./src/components/dashboard/SalesBillDialog.vue')['default']
     Select: typeof import('primevue/select')['default']
+    SelectButton: typeof import('primevue/selectbutton')['default']
     Skeleton: typeof import('primevue/skeleton')['default']
     Tab: typeof import('primevue/tab')['default']
     TabList: typeof import('primevue/tablist')['default']
